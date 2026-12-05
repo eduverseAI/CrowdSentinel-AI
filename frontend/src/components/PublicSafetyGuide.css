@@ -1,0 +1,167 @@
+/* Dedicated Public Safety Guide Page */
+
+.safety-guide-page {
+  padding: 36px 0 64px;
+  display: grid;
+  gap: 28px;
+}
+
+.safety-guide-breadcrumb {
+  display: flex;
+  align-items: center;
+}
+
+.safety-guide-back {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+
+.safety-guide-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.92fr) 1.08fr;
+  gap: 34px;
+  padding: 34px 36px;
+}
+
+.safety-guide-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.safety-guide-badge {
+  display: inline-block;
+  padding: 6px 11px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 999px;
+  color: var(--cs-cyan);
+  background: var(--cs-cyan-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.safety-guide-lead h2 {
+  margin: 18px 0 0;
+  color: #ffffff;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.safety-guide-lead > p {
+  margin: 12px 0 0;
+  color: var(--cs-muted);
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.safety-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.safety-guide-note {
+  margin-top: 16px !important;
+  color: var(--cs-muted-soft) !important;
+  font-size: 11.5px !important;
+  line-height: 1.65 !important;
+}
+
+.safety-guide-topics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-content: start;
+  border-top: 1px solid rgba(148, 197, 255, 0.14);
+}
+
+.safety-guide-topics li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 15px 0;
+  border-bottom: 1px solid rgba(148, 197, 255, 0.14);
+  color: var(--cs-ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.safety-guide-topics li:nth-child(odd) {
+  padding-right: 20px;
+}
+
+.safety-guide-topics li:nth-child(even) {
+  padding-left: 20px;
+  border-left: 1px solid rgba(148, 197, 255, 0.14);
+}
+
+.safety-guide-index {
+  flex: none;
+  color: var(--cs-cyan);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.safety-guide-more {
+  color: var(--cs-muted) !important;
+  font-style: italic;
+}
+
+.safety-guide-viewer {
+  padding: 24px 28px;
+  display: grid;
+  gap: 18px;
+}
+
+.safety-guide-viewer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.safety-guide-viewer-header h3 {
+  margin: 6px 0 0;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.safety-guide-iframe {
+  width: 100%;
+  height: 680px;
+  border: 1px solid rgba(148, 197, 255, 0.18);
+  border-radius: var(--cs-radius-md);
+  background: #0b1834;
+}
+
+@media (max-width: 900px) {
+  .safety-guide-panel {
+    grid-template-columns: 1fr;
+    padding: 24px 20px;
+  }
+
+  .safety-guide-topics {
+    grid-template-columns: 1fr;
+  }
+
+  .safety-guide-topics li:nth-child(odd),
+  .safety-guide-topics li:nth-child(even) {
+    padding-left: 0;
+    padding-right: 0;
+    border-left: 0;
+  }
+
+  .safety-guide-iframe {
+    height: 480px;
+  }
+}

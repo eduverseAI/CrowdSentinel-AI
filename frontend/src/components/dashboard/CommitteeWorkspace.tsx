@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { demoPersonnel } from "../../data/demoDashboard";
+import { createStaffInvitation } from "../../lib/staffInvitations";
 import type { DashboardAlert, Incident, Personnel, Severity } from "../../types/dashboard";
+import type { AppRole } from "../../lib/auth";
 import DashboardLayout, { committeeNav } from "./DashboardLayout";
 import {
   Card,
@@ -56,6 +58,11 @@ export default function CommitteeWorkspace({
   const [recordType, setRecordType] = useState<RecordType>("all");
   const [staffingNote, setStaffingNote] = useState("");
   const [savedNotes, setSavedNotes] = useState<string[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<AppRole>("volunteer");
+  const [inviteLink, setInviteLink] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [creatingInvite, setCreatingInvite] = useState(false);
 
   const records: WorkspaceRecord[] = [
     ...alerts.map((alert) => ({
@@ -112,6 +119,28 @@ export default function CommitteeWorkspace({
     if (!note) return;
     setSavedNotes((current) => [note, ...current]);
     setStaffingNote("");
+  }
+
+  async function createInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setInviteError("");
+    setInviteLink("");
+    setCreatingInvite(true);
+    try {
+      const invitation = await createStaffInvitation(inviteEmail, inviteRole);
+      const link = new URL("/accept-invitation", window.location.origin);
+      link.hash = new URLSearchParams({ token: invitation.token }).toString();
+      setInviteLink(link.toString());
+      setInviteEmail("");
+    } catch (error) {
+      setInviteError(
+        error instanceof Error
+          ? error.message
+          : "The staff invitation could not be created.",
+      );
+    } finally {
+      setCreatingInvite(false);
+    }
   }
 
   return (
@@ -192,6 +221,63 @@ export default function CommitteeWorkspace({
         </>
       ) : (
         <>
+          <Card className="workspace-card">
+            <SectionHeader
+              title="Invite authorised staff"
+              detail="The invitation is limited to this committee’s trusted venue and expires after 24 hours."
+            />
+            <form className="staffing-note-form" onSubmit={createInvitation}>
+              <label htmlFor="staff-invite-email">Staff email</label>
+              <input
+                id="staff-invite-email"
+                type="email"
+                autoComplete="email"
+                value={inviteEmail}
+                onChange={(event) => setInviteEmail(event.target.value)}
+                required
+              />
+              <label htmlFor="staff-invite-role">Account type</label>
+              <select
+                id="staff-invite-role"
+                value={inviteRole}
+                onChange={(event) =>
+                  setInviteRole(
+                    event.target.value === "committee"
+                      ? "committee"
+                      : "volunteer",
+                  )
+                }
+              >
+                <option value="volunteer">Volunteer</option>
+                <option value="committee">Venue committee</option>
+              </select>
+              {inviteError && (
+                <p className="sync-error" role="alert">{inviteError}</p>
+              )}
+              <button
+                className="solid-button"
+                type="submit"
+                disabled={creatingInvite || !inviteEmail.trim()}
+              >
+                {creatingInvite ? "Creating invitation…" : "Create invitation"}
+              </button>
+            </form>
+            {inviteLink && (
+              <div className="staffing-notes" aria-live="polite">
+                <label htmlFor="staff-invite-link">Share this one-time link securely</label>
+                <input
+                  id="staff-invite-link"
+                  type="text"
+                  value={inviteLink}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <p className="workspace-footnote">
+                  Anyone with this link can create the invited account before it expires. Do not post it publicly.
+                </p>
+              </div>
+            )}
+          </Card>
           <div className="stats-grid">
             <StatCard label="Security on duty" value={String(demoPersonnel.security)} note="Aggregate illustrative count" icon="users" tone="purple" />
             <StatCard label="Volunteers on duty" value={String(demoPersonnel.volunteers)} note="Aggregate illustrative count" icon="clipboard" tone="green" />

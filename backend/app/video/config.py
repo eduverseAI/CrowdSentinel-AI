@@ -37,3 +37,6 @@ ALLOWED_EXTENSIONS = {
     ".ogv",
     ".webm",
 }
+
+# Experimental abnormal flow analysis (opt-in)
+ENABLE_ABNORMAL_FLOW = os.environ.get("ENABLE_ABNORMAL_FLOW", "").strip().lower() == "true"

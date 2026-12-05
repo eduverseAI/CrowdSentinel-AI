@@ -19,7 +19,7 @@ from app.api.dependencies import (
 from app.video.aggregation import aggregate_results, make_frame_analysis
 from app.video.detectors.base import Detection
 from app.video.pipeline import analyze_video
-from app.video.schemas import FrameAnalysis
+from app.video.schemas import FrameAnalysis, VideoAnalysisResult
 from app.video.storage import UploadTooLargeError, copy_upload
 from app.video.store import VideoJobStore
 from app.video.validation import VideoMetadata, VideoValidationError, validate_video
@@ -85,6 +85,16 @@ class VideoPipelineTests(unittest.TestCase):
         self.assertEqual(result.summary.average_observed_count, 2.0)
         self.assertEqual(result.summary.average_detection_confidence, 0.8)
         self.assertEqual([frame.person_count for frame in result.frames], [2] * 4)
+        self.assertEqual(result.frames[0].mean_detection_confidence, 0.8)
+        # Verify experimental spatial concentration is attached and valid
+        self.assertIsNotNone(result.experimental_spatial_concentration)
+        if result.experimental_spatial_concentration is not None:
+            self.assertEqual(result.experimental_spatial_concentration.total_frames_analyzed, 4)
+            self.assertEqual(result.experimental_spatial_concentration.frames_with_detections, 4)
+            self.assertEqual(result.experimental_spatial_concentration.frames_used_for_averaging, 4)
+            self.assertEqual(len(result.experimental_spatial_concentration.relative_concentration), 16)
+            self.assertEqual(len(result.experimental_spatial_concentration.relative_concentration[0]), 16)
+            self.assertIsNotNone(result.experimental_spatial_concentration.peak_cell)
         self.assertTrue(annotated_path.is_file())
         annotated_capture = cv2.VideoCapture(str(annotated_path))
         try:
@@ -120,6 +130,8 @@ class VideoPipelineTests(unittest.TestCase):
         self.assertEqual(summary.maximum_observed_count, 1)
         self.assertEqual(summary.average_observed_count, 0.5)
         self.assertEqual(summary.average_detection_confidence, 0.5)
+        self.assertEqual(frames[0].mean_detection_confidence, 0.5)
+        self.assertIsNone(frames[1].mean_detection_confidence)
 
 
 class VideoJobStoreTests(unittest.TestCase):
@@ -147,6 +159,136 @@ class VideoJobStoreTests(unittest.TestCase):
         self.assertEqual(len(store.list_for_owner("committee-a")), 2)
         self.assertEqual(store.list_for_owner("committee-b"), [])
         self.assertIsNone(store.get(first_id, "committee-b"))
+
+    def test_latest_completed_video_analysis_is_scoped_to_venue(self) -> None:
+        store = VideoJobStore()
+        metadata = VideoMetadata(1.0, 1.0, 1, 16, 16)
+        store.add(
+            job_id="venue-a-job",
+            owner_id="committee-a",
+            venue_id="venue-a",
+            filename="one.mp4",
+            original_path="original.mp4",
+            annotated_path="annotated.mp4",
+            metadata=metadata,
+        )
+        store.add(
+            job_id="venue-b-job",
+            owner_id="committee-b",
+            venue_id="venue-b",
+            filename="two.mp4",
+            original_path="original2.mp4",
+            annotated_path="annotated2.mp4",
+            metadata=metadata,
+        )
+        result = {
+            "summary": {
+                "video_duration_seconds": 3.125,
+                "sampled_frames": 2,
+                "maximum_observed_count": 7,
+                "average_observed_count": 4.25,
+                "average_detection_confidence": 0.8123,
+                "processing_duration_seconds": 0.236,
+                "model_name": "Test person detector",
+                "model_license": "AGPL-3.0",
+            },
+            "frames": [
+                {
+                    "timestamp_seconds": 0.875,
+                    "person_count": 2,
+                    "mean_detection_confidence": 0.8123,
+                    "detections": [
+                        {
+                            "x1": 1,
+                            "y1": 2,
+                            "x2": 3,
+                            "y2": 4,
+                            "confidence": 0.8123,
+                        },
+                        {
+                            "x1": 5,
+                            "y1": 6,
+                            "x2": 7,
+                            "y2": 8,
+                            "confidence": 0.8123,
+                        },
+                    ],
+                },
+                {
+                    "timestamp_seconds": 1.875,
+                    "person_count": 0,
+                    "mean_detection_confidence": None,
+                    "detections": [],
+                },
+            ],
+        }
+        store.set_completed("venue-a-job", result)
+        other_venue_result = {
+            **result,
+            "summary": {
+                **result["summary"],
+                "maximum_observed_count": 99,
+            },
+        }
+        store.set_completed("venue-b-job", other_venue_result)
+
+        completed_job = store.get_for_worker("venue-a-job")
+        self.assertIsNotNone(completed_job)
+        if completed_job is None:
+            self.fail("Expected the completed analysis job.")
+        shared_result = store.latest_completed_for_venue("venue-a")
+
+        self.assertIsNotNone(shared_result)
+        if shared_result is None:
+            self.fail("Expected the completed analysis for venue-a.")
+        self.assertEqual(shared_result.origin, "generic_video_analysis")
+        committee_result = VideoAnalysisResult.model_validate(result)
+        self.assertEqual(
+            shared_result.summary.model_dump(),
+            committee_result.summary.model_dump(),
+        )
+        self.assertEqual(
+            [frame.model_dump() for frame in shared_result.frames],
+            [frame.model_dump() for frame in committee_result.frames],
+        )
+        self.assertEqual(shared_result.summary.maximum_observed_count, 7)
+        self.assertEqual(shared_result.analysis_time, completed_job.updated_at)
+        venue_b_result = store.latest_completed_for_venue("venue-b")
+        self.assertIsNotNone(venue_b_result)
+        if venue_b_result is None:
+            self.fail("Expected the completed analysis for venue-b.")
+        self.assertEqual(venue_b_result.summary.maximum_observed_count, 99)
+        self.assertIsNone(store.latest_completed_for_venue("other-venue"))
+
+    def test_missing_completed_result_returns_no_shared_analysis(self) -> None:
+        store = VideoJobStore()
+        store.add(
+            job_id="queued-job",
+            owner_id="committee-a",
+            venue_id="venue-a",
+            filename="one.mp4",
+            original_path="original.mp4",
+            annotated_path="annotated.mp4",
+            metadata=VideoMetadata(1.0, 1.0, 1, 16, 16),
+        )
+
+        self.assertIsNone(store.latest_completed_for_venue("venue-a"))
+
+    def test_completed_job_with_missing_analysis_data_does_not_create_values(self) -> None:
+        store = VideoJobStore()
+        store.add(
+            job_id="invalid-job",
+            owner_id="committee-a",
+            venue_id="venue-a",
+            filename="one.mp4",
+            original_path="original.mp4",
+            annotated_path="annotated.mp4",
+            metadata=VideoMetadata(1.0, 1.0, 1, 16, 16),
+        )
+        store.set_completed("invalid-job", {"summary": {}})
+
+        with self.assertRaises(ValueError):
+            store.latest_completed_for_venue("venue-a")
 
 
 class CommitteeVideoAuthTests(unittest.TestCase):
@@ -214,7 +356,10 @@ class CommitteeVideoAuthTests(unittest.TestCase):
         async def fake_threadpool(*_: object) -> dict[str, object]:
             return {
                 "id": "committee-id",
-                "app_metadata": {"role": "committee"},
+                "app_metadata": {
+                    "role": "committee",
+                    "venue_id": "assigned-venue",
+                },
             }
 
         with patch(
@@ -224,11 +369,15 @@ class CommitteeVideoAuthTests(unittest.TestCase):
             principal = asyncio.run(require_authenticated_user(credentials))
         committee = asyncio.run(require_committee_user(principal))
         self.assertEqual(committee.user_id, "committee-id")
+        self.assertEqual(committee.venue_id, "assigned-venue")
 
         async def volunteer_threadpool(*_: object) -> dict[str, object]:
             return {
                 "id": "volunteer-id",
-                "app_metadata": {"role": "volunteer"},
+                "app_metadata": {
+                    "role": "volunteer",
+                    "venue_id": "assigned-venue",
+                },
             }
 
         with patch(

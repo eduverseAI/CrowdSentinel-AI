@@ -21,7 +21,6 @@ class ProvisionVolunteerTests(unittest.TestCase):
         self.user = SimpleNamespace(
             id=USER_ID,
             app_metadata={
-                "role": "committee",
                 "venue_id": "previous-venue",
                 "zone_id": "north",
                 "custom_flag": True,
@@ -40,7 +39,7 @@ class ProvisionVolunteerTests(unittest.TestCase):
     def test_preflight_validates_user_and_approved_venue(self) -> None:
         metadata = _preflight(self.client, USER_ID)
 
-        self.assertEqual(metadata["role"], "committee")
+        self.assertEqual(metadata["venue_id"], "previous-venue")
         self.client.auth.admin.get_user_by_id.assert_called_once_with(USER_ID)
         self.client.auth.admin.update_user_by_id.assert_not_called()
 
@@ -86,6 +85,15 @@ class ProvisionVolunteerTests(unittest.TestCase):
             provision_volunteer(self.client, USER_ID, apply=True)
 
         self.client.auth.admin.update_user_by_id.assert_not_called()
+
+    def test_existing_authorised_account_is_not_reassigned(self) -> None:
+        for role in ("committee", "volunteer"):
+            with self.subTest(role=role):
+                self.user.app_metadata["role"] = role
+                with self.assertRaises(ProvisioningError):
+                    provision_volunteer(self.client, USER_ID, apply=True)
+                self.client.auth.admin.update_user_by_id.assert_not_called()
+        self.user.app_metadata.pop("role")
 
     def test_unapproved_or_missing_venue_is_rejected_before_update(self) -> None:
         self.client.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = (

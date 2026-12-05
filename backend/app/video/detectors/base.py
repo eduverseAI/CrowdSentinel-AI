@@ -16,6 +16,11 @@ class Detection:
     confidence: float
 
 
+class InvalidFrameError(ValueError):
+    """Raised when a video frame is invalid and cannot be processed."""
+    pass
+
+
 class PersonDetector(Protocol):
     name: str
 

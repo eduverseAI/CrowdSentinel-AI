@@ -1,15 +1,27 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import AuthDialog from "./components/AuthDialog";
+import CrowdSimulation from "./components/CrowdSimulation";
 import FeatureCard from "./components/FeatureCard";
+import InvitationAcceptance from "./components/InvitationAcceptance";
+import PublicCrowdStatus from "./components/PublicCrowdStatus";
+import PublicFeedback from "./components/PublicFeedback";
+import HelpCentre from "./components/HelpCentre";
 import SiteHeader from "./components/SiteHeader";
+import PublicSafetyGuide from "./components/PublicSafetyGuide";
+import PublicEnvironmentalSafety from "./components/PublicEnvironmentalSafety";
 import DashboardLayout, {
   committeeNav,
   volunteerNav,
 } from "./components/dashboard/DashboardLayout";
 import { features } from "./data/features";
-import { demoAlerts, demoIncidents } from "./data/demoDashboard";
-import { getUserRole, type AppRole } from "./lib/auth";
+import { demoAlerts, demoIncidents, demoVenue } from "./data/demoDashboard";
+import {
+  canAccessDashboard,
+  getDashboardRole,
+  getUserRole,
+  type AppRole,
+} from "./lib/auth";
 import { getSupabaseClient } from "./lib/supabase";
 import "./components/dashboard/dashboard.css";
 
@@ -29,8 +41,19 @@ const CommunicationCentre = lazy(
 const committeeSectionRoutes = {
   "video-analysis": "video-analysis",
   map: "venue-map",
+  "crowd-status": "crowd-status",
+  feedback: "feedback",
+  environmental: "environmental",
   alerts: "alerts",
   incidents: "incidents",
+  analytics: "analytics",
+} as const;
+
+const volunteerSectionRoutes = {
+  monitoring: "monitoring",
+  environmental: "environmental",
+  shift: "shift",
+  report: "report",
 } as const;
 
 function SignalGraphic() {
@@ -77,9 +100,7 @@ function SignalGraphic() {
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
-  const [authDialogMode, setAuthDialogMode] = useState<
-    "sign_in" | "sign_up" | null
-  >(null);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authError, setAuthError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [authReady, setAuthReady] = useState(false);
@@ -94,7 +115,33 @@ export default function App() {
       const {
         data: { subscription },
       } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-        if (active) setSession(nextSession);
+        if (!active) return;
+        if (nextSession && !getUserRole(nextSession.user)) {
+          if (
+            window.location.pathname.replace(/\/+$/, "") ===
+            "/accept-invitation/complete"
+          ) {
+            setSession(nextSession);
+            return;
+          }
+          setSession(null);
+          setAuthError(
+            "This account has no trusted CrowdSentinel role and venue assignment. Contact an administrator.",
+          );
+          window.setTimeout(() => {
+            if (active) {
+              void supabase.auth.signOut({ scope: "local" }).then(({ error }) => {
+                if (active && error) {
+                  setAuthError(
+                    `The unassigned session could not be cleared: ${error.message}`,
+                  );
+                }
+              });
+            }
+          }, 0);
+          return;
+        }
+        setSession(nextSession);
       });
       unsubscribe = () => subscription.unsubscribe();
 
@@ -109,6 +156,14 @@ export default function App() {
           }
 
           if (data.session && !getUserRole(data.session.user)) {
+            if (
+              window.location.pathname.replace(/\/+$/, "") ===
+              "/accept-invitation/complete"
+            ) {
+              setSession(data.session);
+              setAuthReady(true);
+              return;
+            }
             const { error: signOutError } = await supabase.auth.signOut({
               scope: "local",
             });
@@ -117,7 +172,7 @@ export default function App() {
             setAuthError(
               signOutError
                 ? `This account has no assigned CrowdSentinel role, and its local session could not be cleared: ${signOutError.message}`
-                : "This account has no assigned CrowdSentinel role. Contact an administrator.",
+                : "This account has no trusted CrowdSentinel role and venue assignment. Contact an administrator.",
             );
             setAuthReady(true);
             return;
@@ -153,7 +208,7 @@ export default function App() {
 
   useEffect(() => {
     if (role) {
-      setAuthDialogMode(null);
+      setAuthDialogOpen(false);
       setAuthError("");
     }
   }, [role]);
@@ -180,11 +235,21 @@ export default function App() {
   }
 
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
-  const dashboardRole: AppRole | null = pathname === "/dashboard/committee" || pathname.startsWith("/dashboard/committee/")
-    ? "committee"
-    : pathname === "/dashboard/volunteer" || pathname.startsWith("/dashboard/volunteer/")
-      ? "volunteer"
-      : null;
+  if (
+    pathname === "/accept-invitation" ||
+    pathname === "/accept-invitation/complete"
+  ) {
+    const token = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+    return (
+      <InvitationAcceptance
+        token={token}
+        completion={pathname === "/accept-invitation/complete"}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const dashboardRole = getDashboardRole(pathname);
 
   if (dashboardRole) {
     if (!authReady) {
@@ -198,16 +263,16 @@ export default function App() {
             <span className="section-kicker">AUTHENTICATION REQUIRED</span>
             <h1>Sign in to continue</h1>
             <p>Dashboards are available to signed-in CrowdSentinel accounts. All dashboard content is demo data.</p>
-            <button type="button" className="button-primary" onClick={() => setAuthDialogMode("sign_in")}>Sign in</button>
+            <button type="button" className="button-primary" onClick={() => setAuthDialogOpen(true)}>Sign in</button>
             <a href="/">Return to CrowdSentinel home</a>
           </div>
           {authError && <p className="global-auth-error" role="alert">{authError}</p>}
-          {authDialogMode && <AuthDialog key={authDialogMode} initialMode={authDialogMode} onClose={() => setAuthDialogMode(null)} onAuthenticated={handleAuthenticated} />}
+          {authDialogOpen && <AuthDialog onClose={() => setAuthDialogOpen(false)} onAuthenticated={handleAuthenticated} />}
         </main>
       );
     }
 
-    if (role !== dashboardRole) {
+    if (!canAccessDashboard(pathname, role)) {
       const correctPath = `/dashboard/${role}`;
       return (
         <main className="dashboard-gate">
@@ -250,6 +315,9 @@ export default function App() {
       const sectionRoute = Object.entries(committeeSectionRoutes)
         .find(([route]) => route === subPath.slice(1));
       const section = role === "committee" ? sectionRoute?.[1] : undefined;
+      const volunteerSectionRoute = Object.entries(volunteerSectionRoutes)
+        .find(([route]) => route === subPath.slice(1));
+      const volunteerSection = role === "volunteer" ? volunteerSectionRoute?.[1] : undefined;
 
       if (workspace) {
         return (
@@ -276,6 +344,19 @@ export default function App() {
               onSignOut={handleSignOut}
               signingOut={signingOut}
               section={section}
+            />
+          </Suspense>
+        );
+      }
+
+      if (volunteerSection) {
+        return (
+          <Suspense fallback={<main className="dashboard-gate"><p>Loading dashboard…</p></main>}>
+            <VolunteerDashboard
+              person={person}
+              onSignOut={handleSignOut}
+              signingOut={signingOut}
+              section={volunteerSection}
             />
           </Suspense>
         );
@@ -313,17 +394,20 @@ export default function App() {
     );
   }
 
+  const isSafetyGuidePage = pathname === "/safety-guide";
+  const isReportIssuePage = pathname === "/report-issue";
+
   return (
     <div className="page-shell">
       <SiteHeader
         role={role}
-        onSignIn={() => setAuthDialogMode("sign_in")}
-        onSignUp={() => setAuthDialogMode("sign_up")}
+        activePath={pathname}
+        onSignIn={() => setAuthDialogOpen(true)}
         onSignOut={handleSignOut}
         signingOut={signingOut}
       />
       {role && (
-        <div className="account-status" role="status">
+        <div className="account-status glass-surface" role="status">
           Signed in with {role === "committee" ? "venue committee" : "volunteer"} access.
         </div>
       )}
@@ -333,90 +417,125 @@ export default function App() {
         </p>
       )}
       <main>
-        <section className="hero" id="platform">
-          <div className="hero-copy">
-            <div className="eyebrow"><span /> RESEARCH &amp; DEMONSTRATION</div>
-            <h1>
-              Safer spaces.
-              <br />
-              <span>Clearer insight.</span>
-            </h1>
-            <p className="hero-description">
-              A thoughtful approach to crowd-safety intelligence. Bring
-              together video insights, venue context and human judgement.
-            </p>
-            <div className="hero-actions">
-              <button
-                className="button-primary"
-                type="button"
-                onClick={() => setAuthDialogMode("sign_up")}
-              >
-                Get started <span aria-hidden="true">↗</span>
-              </button>
-              <button
-                className="hero-sign-in"
-                type="button"
-                onClick={() => setAuthDialogMode("sign_in")}
-              >
-                Sign in
-              </button>
-              <span className="hero-note">Built for research. Guided by people.</span>
-            </div>
-            <div className="privacy-note">
-              <span className="privacy-icon" aria-hidden="true">✳</span>
-              <p>
-                <strong>Privacy by design</strong>
-                <span>No face recognition. No persistent identity tracking.</span>
-              </p>
-            </div>
-          </div>
-          <div className="hero-visual">
-            <div className="visual-orbit orbit-outer" />
-            <div className="visual-orbit orbit-inner" />
-            <SignalGraphic />
-            <div className="visual-caption">
-              <span>01 — A clearer picture</span>
-              <span>Indicative interface</span>
-            </div>
-          </div>
-        </section>
+        {isSafetyGuidePage ? (
+          <PublicSafetyGuide />
+        ) : isReportIssuePage ? (
+          <PublicFeedback />
+        ) : (
+          <>
+            <section className="hero glass-surface" id="platform">
+              <div className="hero-backdrop" aria-hidden="true">
+                <img
+                  src="/hero-crowd-3d.jpg"
+                  alt=""
+                  className="hero-backdrop-image"
+                />
+                <div className="hero-backdrop-scrim" />
+              </div>
 
-        <section className="approach-section" id="approach">
-          <div className="section-heading">
-            <div>
-              <span className="section-kicker">A MORE CONSIDERED VIEW</span>
-              <h2>Insight that keeps people at the centre.</h2>
+              <div className="hero-copy">
+                <div className="eyebrow"><span /> REGIONAL EXHIBITION 2026–27 · RESEARCH &amp; DEMONSTRATION</div>
+                <h1>
+                  Safer spaces.
+                  <br />
+                  <span>Clearer insight.</span>
+                </h1>
+                <p className="hero-description">
+                  A responsible crowd-safety intelligence platform bringing
+                  together public assistance, issue reporting, video insights
+                  and human judgement.
+                </p>
+                <div className="hero-actions">
+                  <a className="cs-btn-primary" href="#help-centre">
+                    Open Help Centre <span aria-hidden="true">↗</span>
+                  </a>
+                  {!role && (
+                    <button
+                      className="cs-btn-glass hero-sign-in"
+                      type="button"
+                      onClick={() => setAuthDialogOpen(true)}
+                    >
+                      Staff sign in
+                    </button>
+                  )}
+                </div>
+
+                <div className="hero-info-strip">
+                  <div className="invitation-info-card glass-surface">
+                    <span className="invitation-info-icon" aria-hidden="true">✦</span>
+                    <div className="invitation-info-content">
+                      <strong>Invitation-only staff access</strong>
+                      <p>Committee and volunteer accounts are provisioned by invitation only.</p>
+                    </div>
+                  </div>
+                  <div className="privacy-note glass-surface">
+                    <span className="privacy-icon" aria-hidden="true">✳</span>
+                    <p>
+                      <strong>Privacy by design</strong>
+                      <span>No face recognition. No persistent identity tracking.</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hero-visual">
+                <SignalGraphic />
+                <div className="visual-caption">
+                  <span>01 — Spatial awareness</span>
+                  <span>Indicative 3D telemetry view</span>
+                </div>
+              </div>
+            </section>
+
+            {/* Interactive Educational Simulation */}
+            <CrowdSimulation venueId={demoVenue.id} />
+
+            {/* Primary Public Actions */}
+            <HelpCentre />
+
+            {/* Secondary Public Information */}
+            <div id="crowd-status">
+              <PublicCrowdStatus venueId={demoVenue.id} />
             </div>
-            <p>
-              CrowdSentinel is a research prototype for exploring how
-              responsible technology can support safer, more informed
-              decisions.
-            </p>
-          </div>
-          <div className="feature-grid">
-            {features.map((feature) => (
-              <FeatureCard key={feature.number} feature={feature} />
-            ))}
-          </div>
-          <p className="disclaimer">
-            Demonstration prototype only. Indicators are not emergency
-            guidance, predictions or a substitute for trained human judgement.
-          </p>
-        </section>
+
+            <PublicEnvironmentalSafety />
+
+            <section className="approach-section" id="approach">
+              <div className="section-heading">
+                <div>
+                  <span className="section-kicker">A MORE CONSIDERED VIEW</span>
+                  <h2>Insight that keeps people at the centre.</h2>
+                </div>
+                <p>
+                  CrowdSentinel is a research prototype for exploring how
+                  responsible technology can support safer, more informed
+                  decisions.
+                </p>
+              </div>
+              <div className="feature-grid">
+                {features.map((feature) => (
+                  <FeatureCard key={feature.number} feature={feature} />
+                ))}
+              </div>
+              <p className="disclaimer glass-surface">
+                Demonstration prototype only. Indicators are not emergency
+                guidance, predictions or a substitute for trained human judgement.
+              </p>
+            </section>
+          </>
+        )}
       </main>
       <footer className="site-footer">
         <div className="footer-brand">
           <span className="footer-mark" aria-hidden="true">✳</span>
-          <span>CrowdSentinel AI</span>
+          <span>CrowdSentinel</span>
         </div>
-        <span>Research with responsibility.</span>
-        <span>© 2026 CrowdSentinel AI</span>
+        <span>Research with responsibility · Regional Exhibition 2026–27</span>
+        <span>© 2026 CrowdSentinel</span>
       </footer>
-      {authDialogMode && (
+      {authDialogOpen && (
         <AuthDialog
-          key={authDialogMode}
-          initialMode={authDialogMode}
-          onClose={() => setAuthDialogMode(null)}
+          onClose={() => setAuthDialogOpen(false)}
           onAuthenticated={handleAuthenticated}
         />
       )}

@@ -1,0 +1,76 @@
+/* Public Crowd Status — Secondary Public Section */
+
+.public-crowd-status-section {
+  padding: 28px 32px;
+  margin-top: 12px;
+  border-radius: var(--cs-radius-xl);
+  background: var(--cs-glass-bg);
+  backdrop-filter: var(--cs-glass-blur);
+  -webkit-backdrop-filter: var(--cs-glass-blur);
+  border: 1px solid var(--cs-glass-border);
+  box-shadow: var(--cs-glass-shadow);
+}
+
+.public-crowd-status-section h2 {
+  margin: 0 0 18px;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.public-crowd-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+}
+
+.public-crowd-status-card {
+  padding: 16px 18px;
+  border-radius: var(--cs-radius-md);
+  background: rgba(8, 17, 38, 0.62);
+  border: 1px solid rgba(148, 197, 255, 0.16);
+  display: grid;
+  gap: 6px;
+}
+
+.public-crowd-status-card .card-label {
+  color: var(--cs-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.public-crowd-status-card .card-value {
+  color: var(--cs-ink);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-crowd-status-disclaimer,
+.public-crowd-status-empty p {
+  margin: 16px 0 0;
+  color: var(--cs-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.public-crowd-status-loading,
+.public-crowd-status-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--cs-muted);
+  font-size: 13px;
+}
+
+.retry-button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 197, 255, 0.3);
+  background: rgba(15, 32, 66, 0.7);
+  color: var(--cs-ink);
+  cursor: pointer;
+}

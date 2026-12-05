@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrowdSentinel — Manual Crowd Annotation Tool</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand-badge">CS</span>
+      <div>
+        <h1>Manual Crowd Annotation Tool</h1>
+        <p class="subtitle" id="frameMeta">Loading Stage 4B frames...</p>
+      </div>
+    </div>
+    <div class="topbar-center">
+      <span class="progress-pill" id="overallProgress">0 / 8 completed</span>
+      <span class="save-indicator" id="saveStatus">Not saved yet</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-secondary" id="btnPrev" title="Previous Frame ([)">Prev</button>
+      <button type="button" class="btn btn-secondary" id="btnNext" title="Next Frame (])">Next</button>
+      <button type="button" class="btn btn-secondary" id="btnSave">Save Progress</button>
+      <label class="btn btn-secondary file-label" for="fileImport">Import JSON</label>
+      <input type="file" id="fileImport" accept=".json,application/json" hidden />
+      <button type="button" class="btn btn-primary" id="btnExportJson">Export JSON</button>
+      <button type="button" class="btn btn-secondary" id="btnExportCsv">Export CSV</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar-left">
+      <div class="panel-header">
+        <h2>Frames (8)</h2>
+      </div>
+      <div class="frame-list" id="frameList"></div>
+    </aside>
+
+    <section class="canvas-section">
+      <div class="canvas-toolbar">
+        <div class="tool-group">
+          <button type="button" class="tool-btn active" data-tool="point" id="toolPoint">Head Point (1)</button>
+          <button type="button" class="tool-btn" data-tool="uncertain" id="toolUncertain">Uncertain Region (2)</button>
+          <button type="button" class="tool-btn" data-tool="delete" id="toolDelete">Select / Delete (3)</button>
+          <button type="button" class="tool-btn" data-tool="pan" id="toolPan">Pan (4 / Space)</button>
+        </div>
+        <div class="tool-group">
+          <button type="button" class="btn btn-small" id="btnZoomOut" title="Zoom Out (-)">-</button>
+          <span class="zoom-readout" id="zoomReadout">100%</span>
+          <button type="button" class="btn btn-small" id="btnZoomIn" title="Zoom In (+)">+</button>
+          <button type="button" class="btn btn-small" id="btnFit" title="Fit to Viewport (F)">Fit</button>
+          <button type="button" class="btn btn-small" id="btnActualSize" title="Actual Size 1:1">1:1</button>
+        </div>
+        <div class="tool-group">
+          <button type="button" class="btn btn-small" id="btnUndo" title="Undo Last Point (Ctrl+Z)">Undo Point</button>
+          <button type="button" class="btn btn-small btn-danger" id="btnClearFrame">Clear Frame</button>
+        </div>
+      </div>
+
+      <div class="canvas-container" id="canvasContainer">
+        <canvas id="annotationCanvas"></canvas>
+        <div class="cursor-coords" id="cursorCoords">x: -, y: -</div>
+      </div>
+    </section>
+
+    <aside class="sidebar-right">
+      <div class="card">
+        <h2>Frame Summary</h2>
+        <div class="stat-row">
+          <span class="stat-label">Manually Annotated Visible-Person Count</span>
+          <strong class="stat-value cyan" id="visibleCount">0</strong>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Uncertain Regions</span>
+          <strong class="stat-value amber" id="uncertainCount">0</strong>
+        </div>
+        <div class="field-group">
+          <label for="sceneCategory">Scene Category</label>
+          <select id="sceneCategory">
+            <option value="dense">dense (36+ / heavy occlusion)</option>
+            <option value="medium">medium (11-35)</option>
+            <option value="sparse">sparse (1-10)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="completionStatus">Annotation Status</label>
+          <select id="completionStatus">
+            <option value="unannotated">Unannotated</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <p class="protocol-note">
+          Count reflects visibly identifiable heads only, not necessarily total real-world crowd population.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Uncertain Regions</h2>
+        <div id="uncertainList" class="uncertain-list">
+          <p class="muted">No uncertain regions marked on this frame.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Counting Protocol</h2>
+        <ol class="protocol-list">
+          <li>Mark each distinct, visibly identifiable head once.</li>
+          <li>Count partially visible heads only if distinguishable as separate people.</li>
+          <li>Do not infer hidden people from bodies, shadows, or crowd density.</li>
+          <li>Do not count the same person twice.</li>
+          <li>Do not guess counts in obscured regions.</li>
+          <li>Mark obscured/distant areas as uncertain regions with a note.</li>
+        </ol>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

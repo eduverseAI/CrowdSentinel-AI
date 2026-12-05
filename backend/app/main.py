@@ -9,7 +9,17 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import communication, demo_signup, health, video_analysis, volunteer_sync
+from app.api.routes import (
+    communication,
+    environmental,
+    health,
+    public_crowd_status,
+    public_feedback,
+    public_help,
+    staff_invitations,
+    video_analysis,
+    volunteer_sync,
+)
 from app.video.config import MAX_UPLOAD_BYTES
 from app.video.storage import cleanup_expired_job_directories
 
@@ -18,6 +28,9 @@ from app.video.storage import cleanup_expired_job_directories
 async def lifespan(_: FastAPI):
     cleanup_expired_job_directories()
     yield
+    # Cleanup weather provider client on shutdown
+    from app.environmental.weather import close_weather_provider
+    await close_weather_provider()
 
 
 app = FastAPI(
@@ -57,10 +70,14 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
-app.include_router(demo_signup.router)
+app.include_router(staff_invitations.router)
 app.include_router(video_analysis.router)
 app.include_router(volunteer_sync.router)
 app.include_router(communication.router)
+app.include_router(public_crowd_status.router)
+app.include_router(public_help.router)
+app.include_router(environmental.router)
+app.include_router(public_feedback.router)
 
 
 @app.get("/", tags=["foundation"])

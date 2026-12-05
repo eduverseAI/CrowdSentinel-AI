@@ -18,15 +18,21 @@ security = HTTPBearer(auto_error=False)
 
 class CommitteePrincipal(BaseModel):
     user_id: str
+    venue_id: str
 
 
 class AuthenticatedPrincipal(BaseModel):
     user_id: str
     role: str
-    venue_id: str | None = None
+    venue_id: str
     zone_id: str | None = None
     assignment: str | None = None
     assigned_committee_id: str | None = None
+
+
+class VerifiedEmailPrincipal(BaseModel):
+    user_id: str
+    email: str
 
 
 def _supabase_user_for_token(access_token: str) -> dict[str, object]:
@@ -124,6 +130,38 @@ def _supabase_user_for_token(access_token: str) -> dict[str, object]:
     return user
 
 
+async def require_verified_email_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+) -> VerifiedEmailPrincipal:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Verify your invitation email to continue.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = await run_in_threadpool(
+        _supabase_user_for_token,
+        credentials.credentials,
+    )
+    email = user.get("email")
+    if (
+        not isinstance(email, str)
+        or not email.strip()
+        or not isinstance(user.get("email_confirmed_at"), str)
+        or not user["email_confirmed_at"].strip()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Verify the invited email address before continuing.",
+        )
+
+    return VerifiedEmailPrincipal(
+        user_id=str(user["id"]),
+        email=email.strip().lower(),
+    )
+
+
 async def require_authenticated_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
 ) -> AuthenticatedPrincipal:
@@ -167,10 +205,17 @@ async def require_authenticated_user(
             else None
         )
 
+    venue_id = metadata_value("venue_id")
+    if venue_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has no trusted venue assignment.",
+        )
+
     return AuthenticatedPrincipal(
         user_id=str(user["id"]),
         role=role,
-        venue_id=metadata_value("venue_id"),
+        venue_id=venue_id,
         zone_id=metadata_value("zone_id"),
         assignment=metadata_value("assignment"),
         assigned_committee_id=metadata_value("assigned_committee_id"),
@@ -189,4 +234,7 @@ async def require_committee_user(
             detail="This feature is available to venue committee accounts only.",
         )
 
-    return CommitteePrincipal(user_id=principal.user_id)
+    return CommitteePrincipal(
+        user_id=principal.user_id,
+        venue_id=principal.venue_id,
+    )

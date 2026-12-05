@@ -1,0 +1,54 @@
+/* Feedback Management — Committee Liquid Glass Workspace */
+
+.feedback-management {
+  padding: 26px 28px;
+  border-radius: var(--cs-radius-lg);
+  background: var(--cs-glass-bg);
+  backdrop-filter: var(--cs-glass-blur);
+  -webkit-backdrop-filter: var(--cs-glass-blur);
+  border: 1px solid var(--cs-glass-border);
+  box-shadow: var(--cs-glass-shadow);
+  color: var(--cs-ink);
+  display: grid;
+  gap: 18px;
+}
+
+.feedback-management-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.feedback-management-header h2,
+.feedback-management-header h3 {
+  margin: 0;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.feedback-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.feedback-list {
+  display: grid;
+  gap: 12px;
+}
+
+.feedback-item,
+.feedback-card {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: rgba(8, 17, 38, 0.62);
+  border: 1px solid rgba(148, 197, 255, 0.16);
+  color: var(--cs-ink-secondary);
+}
+
+.feedback-item strong,
+.feedback-card strong {
+  color: var(--cs-ink);
+}

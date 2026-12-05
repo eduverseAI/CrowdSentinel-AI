@@ -1,11 +1,21 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { videoAnalysisApi } from "../../lib/videoAnalysis";
+import {
+  formatDetectionConfidence,
+  formatFrameDetectionConfidence,
+  formatVideoDuration,
+  videoAnalysisApi,
+} from "../../lib/videoAnalysis";
 import type {
   VideoAnalysisJob,
   VideoAnalysisResult,
 } from "../../types/videoAnalysis";
 import { Card, SectionHeader } from "./DashboardPrimitives";
+import {
+  SpatialConcentrationHeatmap,
+  AbnormalFlowAnalysis,
+} from "./ExperimentalAnalysis";
 import "./video-analysis.css";
+import "./ExperimentalAnalysis.css";
 
 const maximumUploadBytes = 100 * 1024 * 1024;
 const maximumDurationSeconds = 60;
@@ -24,10 +34,6 @@ function upsertJob(
   next: VideoAnalysisJob,
 ): VideoAnalysisJob[] {
   return [next, ...current.filter((job) => job.job_id !== next.job_id)];
-}
-
-function formatDuration(seconds: number): string {
-  return `${seconds.toFixed(1)} sec`;
 }
 
 function statusLabel(status: VideoAnalysisJob["status"]): string {
@@ -53,6 +59,7 @@ export default function VideoAnalysisModule() {
   const [isUploading, setIsUploading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [fileError, setFileError] = useState("");
+  const [enableAbnormalFlow, setEnableAbnormalFlow] = useState(false);
 
   const selectedJob = useMemo(
     () => history.find((job) => job.job_id === selectedJobId) ?? null,
@@ -226,7 +233,11 @@ export default function VideoAnalysisModule() {
     setLoadError("");
     setUploadProgress(0);
     try {
-      const job = await videoAnalysisApi.upload(selectedFile, setUploadProgress);
+      const job = await videoAnalysisApi.upload(
+        selectedFile,
+        setUploadProgress,
+        enableAbnormalFlow,
+      );
       setHistory((current) => upsertJob(current, job));
       setSelectedJobId(job.job_id);
       setLocalFileJobId(job.job_id);
@@ -260,9 +271,10 @@ export default function VideoAnalysisModule() {
       />
 
       <p className="video-analysis-disclaimer">
-        Sampled-frame person counts are observations from this video only. They
-        are not estimates of total venue population, crowd density, or emergency
-        guidance. No identity tracking is performed.
+        This is generic video analysis, not a recording or measurement from a
+        registered venue or area. Sampled-frame person counts are not estimates
+        of total venue population, crowd density, or emergency guidance. No
+        identity tracking is performed.
       </p>
 
       <div className="video-analysis-grid">
@@ -300,6 +312,18 @@ export default function VideoAnalysisModule() {
                 {selectedFile.name} · {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
               </p>
             )}
+            <label className="video-abnormal-flow-option">
+              <input
+                type="checkbox"
+                checked={enableAbnormalFlow}
+                onChange={(e) => setEnableAbnormalFlow(e.target.checked)}
+                disabled={isUploading}
+              />
+              <span>Enable Experimental Abnormal Flow Analysis</span>
+              <small>
+                Performs an additional optical-flow analysis pass. Increases processing time.
+              </small>
+            </label>
             {uploadProgress !== null && (
               <div className="video-upload-progress" role="status">
                 <span>Upload progress</span>
@@ -395,19 +419,17 @@ export default function VideoAnalysisModule() {
                 </div>
                 <div>
                   <span>Processing duration</span>
-                  <strong>{formatDuration(result.summary.processing_duration_seconds)}</strong>
+                  <strong>{formatVideoDuration(result.summary.processing_duration_seconds)}</strong>
                 </div>
                 <div>
                   <span>Average detection confidence</span>
                   <strong>
-                    {result.summary.average_detection_confidence === null
-                      ? "No detections"
-                      : `${(result.summary.average_detection_confidence * 100).toFixed(1)}%`}
+                    {formatDetectionConfidence(result.summary.average_detection_confidence)}
                   </strong>
                 </div>
                 <div>
                   <span>Input video duration</span>
-                  <strong>{formatDuration(result.summary.video_duration_seconds)}</strong>
+                  <strong>{formatVideoDuration(result.summary.video_duration_seconds)}</strong>
                 </div>
               </div>
               <p className="video-model-caption">
@@ -425,28 +447,28 @@ export default function VideoAnalysisModule() {
                     </tr>
                   </thead>
                   <tbody>
-                    {result.frames.map((frame) => {
-                      const averageConfidence = frame.detections.length
-                        ? frame.detections.reduce(
-                            (sum, detection) => sum + detection.confidence,
-                            0,
-                          ) / frame.detections.length
-                        : null;
-                      return (
-                        <tr key={frame.timestamp_seconds}>
-                          <td>{formatDuration(frame.timestamp_seconds)}</td>
-                          <td>{frame.person_count}</td>
-                          <td>
-                            {averageConfidence === null
-                              ? "No detections"
-                              : `${(averageConfidence * 100).toFixed(1)}%`}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {result.frames.map((frame) => (
+                      <tr key={frame.timestamp_seconds}>
+                        <td>{formatVideoDuration(frame.timestamp_seconds)}</td>
+                        <td>{frame.person_count}</td>
+                        <td>{formatFrameDetectionConfidence(frame)}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
+            </section>
+          )}
+
+          {result && selectedJob?.status === "completed" && (
+            <section className="experimental-analysis-results" aria-labelledby="experimental-analysis-title">
+              <h3 id="experimental-analysis-title">Experimental Analysis</h3>
+              {result.experimental_spatial_concentration && (
+                <SpatialConcentrationHeatmap data={result.experimental_spatial_concentration} />
+              )}
+              {result.experimental_abnormal_flow && (
+                <AbnormalFlowAnalysis data={result.experimental_abnormal_flow} />
+              )}
             </section>
           )}
         </div>

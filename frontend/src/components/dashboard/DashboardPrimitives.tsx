@@ -19,7 +19,11 @@ export type IconName =
   | "chevron"
   | "plus"
   | "check"
-  | "arrow";
+  | "arrow"
+  | "cloud"
+  | "video"
+  | "shield"
+  | "file";
 
 const iconContent: Record<IconName, ReactNode> = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
@@ -40,6 +44,10 @@ const iconContent: Record<IconName, ReactNode> = {
   plus: <><path d="M12 5v14M5 12h14" /></>,
   check: <path d="m5 12 4 4L19 6" />,
   arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
+  cloud: <><path d="M18 10h-1.26a8 8 0 1 0-11.48 10" /><path d="M4 13.5h16" /><path d="M12 18v-6" /></>,
+  video: <><rect x="2" y="6" width="14" height="12" rx="2" /><path d="m22 8-6 4 6 4V8Z" /></>,
+  shield: <><path d="M12 2 4 5v6c0 5.25 3.4 10.15 8 11 4.6-.85 8-5.75 8-11V5l-8-3Z" /><path d="m9 12 2 2 4-4" /></>,
+  file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>,
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
@@ -113,5 +121,39 @@ export function StatCard({
       </div>
       <span className={`stat-icon tone-${tone}`}><Icon name={icon} size={20} /></span>
     </Card>
+  );
+}
+
+export function WorkspaceNavCard({
+  title,
+  description,
+  href,
+  icon,
+  badge,
+  tone = "blue",
+}: {
+  title: string;
+  description: string;
+  href: string;
+  icon: IconName;
+  badge?: string;
+  tone?: "purple" | "blue" | "amber" | "green";
+}) {
+  return (
+    <a className="workspace-nav-card glass-surface glass-surface-interactive" href={href}>
+      <div className="workspace-nav-card-top">
+        <span className={`stat-icon tone-${tone}`}>
+          <Icon name={icon} size={20} />
+        </span>
+        {badge && <span className="workspace-nav-badge">{badge}</span>}
+      </div>
+      <div className="workspace-nav-card-body">
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      <span className="workspace-nav-card-cta">
+        Open workspace <Icon name="arrow" size={15} />
+      </span>
+    </a>
   );
 }

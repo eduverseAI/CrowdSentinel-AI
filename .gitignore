@@ -1,15 +1,44 @@
+# Dependencies & Virtual Environments
 node_modules/
 .venv/
+.venv*/
+venv/
+backend/.venv/
+backend/.venv-benchmark/
+
+# Python / Test Caches
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+
+# Environment & Secrets (keep .env.example templates)
 .env
 .env.*
 !.env.example
+
+# Build Outputs
 dist/
 build/
+frontend/dist/
+
+# Temporary Video Uploads, Media & Analysis Artifacts
 uploads/
 *.mp4
 *.avi
+*.mov
+*.mkv
 *.webm
-backend/models/
 backend/.video-analysis/
+
+# Model Weights (auto-downloaded & SHA-256 verified at runtime) & Benchmark Assets
+backend/models/
+backend/benchmarks/models/
+backend/benchmarks/data/*
+!backend/benchmarks/data/.gitignore
+
+# Logs & OS / Editor Scratch
+*.log
+.freebuff/
+.DS_Store
+Thumbs.db

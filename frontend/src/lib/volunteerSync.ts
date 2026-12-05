@@ -1,4 +1,5 @@
 import { getSupabaseClient } from "./supabase";
+import type { SharedVideoAnalysisSnapshot } from "../types/videoAnalysis";
 
 const apiUrl = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(
   /\/+$/,
@@ -34,6 +35,7 @@ export interface VolunteerSyncSnapshot {
   assigned_zone_id: string | null;
   assigned_assignment: string | null;
   area_crowd_monitoring: AreaCrowdMonitoring;
+  latest_video_analysis: SharedVideoAnalysisSnapshot | null;
   status: VolunteerStatusRecord | null;
   activities: SyncActivity[];
   synced_at: string;

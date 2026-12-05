@@ -34,17 +34,24 @@ def aggregate_results(
 def make_frame_analysis(
     timestamp_seconds: float, detections: list[Detection]
 ) -> FrameAnalysis:
+    person_detections = [
+        PersonDetection(
+            x1=detection.x1,
+            y1=detection.y1,
+            x2=detection.x2,
+            y2=detection.y2,
+            confidence=round(detection.confidence, 4),
+        )
+        for detection in detections
+    ]
     return FrameAnalysis(
         timestamp_seconds=round(timestamp_seconds, 3),
-        person_count=len(detections),
-        detections=[
-            PersonDetection(
-                x1=detection.x1,
-                y1=detection.y1,
-                x2=detection.x2,
-                y2=detection.y2,
-                confidence=round(detection.confidence, 4),
-            )
-            for detection in detections
-        ],
+        person_count=len(person_detections),
+        detections=person_detections,
+        mean_detection_confidence=(
+            sum(detection.confidence for detection in person_detections)
+            / len(person_detections)
+            if person_detections
+            else None
+        ),
     )

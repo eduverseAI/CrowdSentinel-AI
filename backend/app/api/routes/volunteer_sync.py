@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import AuthenticatedPrincipal, require_authenticated_user
-from app.api.supabase_rest import supabase_request
+from app.api.supabase_rest import SupabaseRestError, supabase_request
+from app.video.store import video_job_store
 
 router = APIRouter(prefix="/sync", tags=["volunteer synchronization"])
 
@@ -95,6 +96,27 @@ def _records(value: object) -> list[dict[str, object]]:
     return [record for record in value if isinstance(record, dict)]
 
 
+def _optional_area_request(
+    resource: str,
+    params: dict[str, str | list[str]],
+) -> object:
+    try:
+        return supabase_request(resource, params=params)
+    except SupabaseRestError as error:
+        missing_optional_schema_codes = {
+            "PGRST204",
+            "PGRST205",
+            "42703",
+            "42P01",
+        }
+        if (
+            error.resource == resource
+            and error.error_code in missing_optional_schema_codes
+        ):
+            return []
+        raise
+
+
 @router.get("/volunteer")
 async def get_volunteer_sync(
     principal: AuthenticatedPrincipal = Depends(require_authenticated_user),
@@ -142,7 +164,7 @@ async def get_volunteer_sync(
     if isinstance(assigned_zone_id, str) and assigned_zone_id:
         area_value, observations_value = await run_in_threadpool(
             lambda: (
-                supabase_request(
+                _optional_area_request(
                     "venue_areas",
                     params={
                         "select": "id,venue_id,name,area_m2",
@@ -151,7 +173,7 @@ async def get_volunteer_sync(
                         "limit": "1",
                     },
                 ),
-                supabase_request(
+                _optional_area_request(
                     "crowd_observations",
                     params={
                         "select": (
@@ -258,6 +280,9 @@ async def get_volunteer_sync(
                 else None
             ),
         },
+        "latest_video_analysis": video_job_store.latest_completed_for_venue(
+            venue_id
+        ),
         "status": saved_status,
         "activities": _records(activities),
         "synced_at": datetime.now(timezone.utc).isoformat(),

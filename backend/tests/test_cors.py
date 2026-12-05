@@ -52,7 +52,7 @@ async def send_request(
 
 
 class CorsTests(unittest.TestCase):
-    def test_local_vite_origins_can_preflight_signup(self) -> None:
+    def test_local_vite_origins_can_preflight_invitation_redemption(self) -> None:
         for origin in (
             "http://127.0.0.1:5176",
             "http://localhost:5176",
@@ -62,7 +62,7 @@ class CorsTests(unittest.TestCase):
                 headers = asyncio.run(
                     send_request(
                         "OPTIONS",
-                        "/auth/demo-committee-signup",
+                        "/auth/invitations/redeem",
                         origin,
                         requested_method="POST",
                         requested_headers="content-type,authorization",
@@ -93,7 +93,7 @@ class CorsTests(unittest.TestCase):
         headers = asyncio.run(
             send_request(
                 "OPTIONS",
-                "/auth/demo-committee-signup",
+                "/auth/invitations/redeem",
                 "https://example.com",
                 requested_method="POST",
                 requested_headers="content-type",

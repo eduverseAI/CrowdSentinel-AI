@@ -1,0 +1,132 @@
+/* Public Feedback / Report an Issue — Primary Public Form */
+
+.public-feedback-section {
+  padding: 24px 0 42px;
+}
+
+.public-feedback-card,
+.public-feedback-container {
+  padding: 32px;
+  border-radius: var(--cs-radius-xl);
+  background: var(--cs-glass-bg);
+  backdrop-filter: var(--cs-glass-blur);
+  -webkit-backdrop-filter: var(--cs-glass-blur);
+  border: 1px solid var(--cs-glass-border);
+  box-shadow: var(--cs-glass-shadow);
+}
+
+.public-feedback-header {
+  margin-bottom: 22px;
+}
+
+.public-feedback-header h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(1.55rem, 2.6vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.public-feedback-header p {
+  margin: 6px 0 0;
+  color: var(--cs-muted);
+  font-size: 13.5px;
+}
+
+.public-feedback-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.feedback-field,
+.form-group {
+  display: grid;
+  gap: 7px;
+}
+
+.feedback-field.full-width,
+.form-group.full-width {
+  grid-column: 1 / -1;
+}
+
+.public-feedback-form label {
+  color: var(--cs-ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.public-feedback-form input,
+.public-feedback-form select,
+.public-feedback-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 197, 255, 0.22);
+  background: rgba(5, 11, 26, 0.72);
+  color: var(--cs-ink);
+  font-size: 13px;
+}
+
+.public-feedback-form textarea {
+  min-height: 104px;
+  resize: vertical;
+}
+
+.feedback-submit-row,
+.form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.feedback-submit-btn {
+  min-height: 44px;
+  padding: 0 24px;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7dd3fc 0%, #38bdf8 50%, #60a5fa 100%);
+  color: #031124;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.feedback-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.feedback-success {
+  padding: 20px;
+  border-radius: var(--cs-radius-md);
+  background: var(--cs-emerald-soft);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #d1fae5;
+}
+
+.feedback-error {
+  grid-column: 1 / -1;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--cs-rose-soft);
+  border: 1px solid rgba(251, 113, 133, 0.38);
+  color: #fecdd3;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .public-feedback-card,
+  .public-feedback-container {
+    padding: 20px;
+  }
+
+  .public-feedback-form {
+    grid-template-columns: 1fr;
+  }
+}

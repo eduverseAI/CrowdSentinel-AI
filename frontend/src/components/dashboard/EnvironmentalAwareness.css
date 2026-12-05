@@ -1,0 +1,278 @@
+/* Environmental Awareness — Volunteer Dashboard (Phase 5B) */
+
+.environmental-awareness {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ea-loading,
+.ea-error {
+  padding: 20px;
+  text-align: center;
+}
+
+.ea-error {
+  color: #c45d68;
+  background: #fee2e2;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+}
+
+/* Weather Card */
+.ea-weather .ea-weather-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ea-weather-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.ea-weather-item > :first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ea-weather-item strong {
+  font-size: 1.05rem;
+  color: #1a1a2e;
+}
+
+.ea-weather-item span {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.ea-temp {
+  font-size: 1.2rem !important;
+  color: #2d3748 !important;
+}
+
+.ea-feels {
+  font-size: 0.75rem !important;
+  color: #48bb78 !important;
+}
+
+.ea-weather-unavailable .ea-unavailable {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+/* Indicators Panel */
+.ea-indicators .ea-indicators-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ea-indicator {
+  padding: 18px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.ea-indicator-main {
+  flex: 1;
+}
+
+.ea-indicator-type {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #48bb78;
+  background: #f0fff4;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.ea-indicator h4 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: #1a1a2e;
+}
+
+.ea-indicator p {
+  margin: 0 0 10px;
+  color: #4a5568;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ea-indicator-precaution {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  background: #f7fafc;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  color: #2d3748;
+}
+
+.ea-indicator-precaution svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #48bb78;
+}
+
+.ea-indicator-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.7rem;
+}
+
+.ea-severity {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ea-severity-caution {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.ea-severity-advisory {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ea-severity-info {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.ea-source {
+  color: #64748b;
+}
+
+.ea-indicators-none .ea-no-indicators {
+  color: #48bb78;
+  padding: 14px;
+  background: #f0fff4;
+  border-radius: 8px;
+  border: 1px solid #c6f6d5;
+}
+
+.ea-indicators-note {
+  margin-top: 14px;
+  padding: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  color: #92400e;
+  line-height: 1.6;
+}
+
+/* Advisories Panel */
+.ea-advisories .ea-advisories-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.ea-advisory-item {
+  padding: 18px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.ea-advisory-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ea-advisory-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #1a1a2e;
+}
+
+.ea-advisory-desc {
+  margin: 0 0 10px;
+  color: #4a5568;
+  line-height: 1.5;
+  font-size: 0.85rem;
+}
+
+.ea-advisory-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #64748b;
+  margin-bottom: 10px;
+}
+
+.ea-advisory-precautions {
+  padding: 10px;
+  background: #f7fafc;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  color: #2d3748;
+}
+
+.ea-advisory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .ea-weather-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .ea-weather-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .ea-advisory-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+
+/* Liquid Glass Overrides for Environmental Awareness */
+.environmental-awareness .ea-weather-item,
+.environmental-awareness .ea-indicator-item,
+.environmental-awareness .ea-advisory-item {
+  background: rgba(8, 17, 38, 0.62) !important;
+  border-color: rgba(148, 197, 255, 0.18) !important;
+  color: var(--cs-ink-secondary) !important;
+}
+
+.environmental-awareness .ea-temp {
+  color: var(--cs-cyan) !important;
+}

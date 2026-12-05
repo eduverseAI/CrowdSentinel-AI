@@ -27,22 +27,25 @@ interface DashboardLayoutProps {
 
 export const committeeNav: DashboardNavItem[] = [
   { label: "Overview", href: "/dashboard/committee", icon: "grid" },
-  { label: "Video Analysis", href: "/dashboard/committee/video-analysis", icon: "chart" },
+  { label: "Video Analysis", href: "/dashboard/committee/video-analysis", icon: "video" },
   { label: "Live Map", href: "/dashboard/committee/map", icon: "map" },
+  { label: "Crowd Status", href: "/dashboard/committee/crowd-status", icon: "shield" },
+  { label: "Feedback", href: "/dashboard/committee/feedback", icon: "file" },
+  { label: "Environmental", href: "/dashboard/committee/environmental", icon: "cloud" },
   { label: "Alerts", href: "/dashboard/committee/alerts", icon: "bell" },
   { label: "Incidents", href: "/dashboard/committee/incidents", icon: "alert" },
   { label: "Security Team", href: "/dashboard/committee/team", icon: "users" },
   { label: "Reports", href: "/dashboard/committee/reports", icon: "chart" },
   { label: "Communication Centre", href: "/dashboard/committee/communications", icon: "bell" },
-  { label: "Settings", href: "/dashboard/committee/settings", icon: "settings" },
+  { label: "Analytics", href: "/dashboard/committee/analytics", icon: "chart" },
 ];
 
 export const volunteerNav: DashboardNavItem[] = [
   { label: "My Duty", href: "/dashboard/volunteer", icon: "grid" },
-  { label: "Instructions", href: "/dashboard/volunteer#instructions", icon: "clipboard" },
-  { label: "Report Incident", href: "/dashboard/volunteer#report", icon: "alert" },
-  { label: "Request Help", href: "/dashboard/volunteer#assistance", icon: "help" },
-  { label: "Shift Info", href: "/dashboard/volunteer#shift", icon: "clock" },
+  { label: "Area Monitoring", href: "/dashboard/volunteer/monitoring", icon: "chart" },
+  { label: "Environmental", href: "/dashboard/volunteer/environmental", icon: "cloud" },
+  { label: "Instructions & Shift", href: "/dashboard/volunteer/shift", icon: "clock" },
+  { label: "Report Incident", href: "/dashboard/volunteer/report", icon: "alert" },
   { label: "Communication Centre", href: "/dashboard/volunteer/communications", icon: "bell" },
 ];
 
@@ -170,7 +173,17 @@ export default function DashboardLayout({
       <div className="dashboard-main">
         <header className="dashboard-topbar">
           <button className="icon-button mobile-menu" type="button" aria-label="Open navigation menu" onClick={() => setDrawerOpen(true)}><Icon name="menu" /></button>
-          <div className="topbar-title"><span>EVENT OPERATIONS</span><h1>{title}</h1></div>
+          <div className="topbar-title">
+            <div className="topbar-title-meta">
+              <span>EVENT OPERATIONS</span>
+              {activeHref !== `/dashboard/${role}` && (
+                <a className="topbar-back-link" href={`/dashboard/${role}`}>
+                  ← Back to overview
+                </a>
+              )}
+            </div>
+            <h1>{title}</h1>
+          </div>
           <label className="dashboard-search">
             <Icon name="search" size={17} />
             <input ref={searchRef} aria-label="Search this dashboard" type="search" placeholder="Search dashboard..." onChange={(event) => onSearch(event.target.value)} />

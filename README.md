@@ -30,34 +30,21 @@ To verify a production build:
 npm run build
 ```
 
+To run the frontend authentication and dashboard-route tests:
+
+```powershell
+npm test
+```
+
 For Supabase authentication, copy `frontend/.env.example` to
 `frontend/.env.local` and set `VITE_SUPABASE_URL` and
 `VITE_SUPABASE_PUBLISHABLE_KEY` from the Supabase project. Only a publishable
 key belongs in frontend environment variables; never use a Supabase secret or
-service-role key in the browser. Public signup creates volunteer accounts,
-but a trusted administrator must assign `app_metadata.role` and
-`app_metadata.venue_id` before either dashboard can access venue data.
-`user_metadata` role values are not trusted for dashboard access. Committee
-access is normally assigned by an administrator using the Supabase Auth
-`app_metadata.role` value `committee`.
-
-For **local development only**, committee signup can be temporarily enabled
-with the following flags:
-
-- Frontend: `VITE_ENABLE_DEMO_COMMITTEE_SIGNUP=true`
-- Backend: `ALLOW_DEMO_COMMITTEE_SIGNUP=true`
-
-The backend additionally requires `SUPABASE_URL` and
-`SUPABASE_SERVICE_ROLE_KEY` in its own process environment. Never put the
-service-role key in a `VITE_` variable or expose it to the browser. The demo
-committee endpoint accepts loopback clients only and assigns the fixed
-`demo-riverfront-stadium` venue ID in trusted auth `app_metadata`. The
-volunteer synchronization migration creates the corresponding demo venue row.
-Leave both flags unset/false outside local development; the backend rejects
-committee registration independently of the frontend flag. The local frontend
-`.env` enables the option, while `backend/.env` is loaded by the backend at
-startup. `.env` files are ignored by Git; do not copy the backend admin key
-into frontend configuration.
+service-role key in the browser. Public visitors do not need accounts. Staff
+accounts are created through expiring, single-use invitations and receive
+trusted role and venue claims from the backend. See
+[docs/STAFF_AUTHENTICATION.md](docs/STAFF_AUTHENTICATION.md) for Supabase
+configuration, invitations, and first-committee bootstrap steps.
 
 ### Dashboards
 
@@ -101,27 +88,18 @@ RemoteSigned`, then activate again. Alternatively, skip activation and run
 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, followed by
 `.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload`.
 
-For local committee registration, copy `backend/.env.example` to
-`backend/.env`, set `ALLOW_DEMO_COMMITTEE_SIGNUP=true`, then configure the
-backend-only project URL and service-role key in that file. The backend loads
-it on startup. The local frontend `.env` contains the frontend feature flag;
-set it to `false` to hide the tab. Vite reads its environment at startup, so
-restart Vite after changing the flag.
-
 ```powershell
 Copy-Item .env.example .env
-# Edit .env and set ALLOW_DEMO_COMMITTEE_SIGNUP=true for local signup.
+# Set the backend-only Supabase URL and service-role key in .env.
 python -m uvicorn app.main:app --reload
 ```
 
-The checked-in `backend/.env.example` is a template and contains placeholders;
-never use a placeholder service-role key. If either development signup flag is
-disabled, committee public signup is hidden in the frontend or rejected by
-the backend, respectively. Regular volunteer signup continues to use
-Supabase's existing public signup flow.
+Never put a service-role key in frontend configuration. The backend loads
+`backend/.env` at startup; `.env` files are ignored by Git.
 
-To provision an existing volunteer account, run the backend-only administrator
-script from `backend/` with the account UUID. The first invocation performs
+To assign a previously unassigned Auth account as a volunteer, run the
+backend-only administrator script from `backend/` with the account UUID. It
+refuses to reassign accounts that already have a trusted staff role. The first invocation performs
 preflight checks only: it reads credentials exclusively from `backend/.env`,
 confirms the exact account exists, and confirms the demo venue row is marked
 as a demo venue. It does not update the account:
@@ -150,8 +128,8 @@ running configured backend.
 ### Volunteer synchronization and Communication Centre
 
 The volunteer activity feed and communication workspaces require the FastAPI
-backend and all SQL files in `backend/migrations/`, applied in numeric order
-to the same Supabase project. Migration `001` creates the venue, volunteer
+backend and migrations `001` through `004` in `backend/migrations/`, applied in
+numeric order to the same Supabase project. Migration `001` creates the venue, volunteer
 status, activity, incident, observation, conversation, message, notification,
 and task tables, access policies, helper functions, and Realtime publication
 entries. Migration `002` enables row-level security on the existing
@@ -206,16 +184,11 @@ migration's RLS policies; dashboard polling continues every 12 seconds if
 Realtime is unavailable.
 
 API authorization uses trusted Supabase `app_metadata`, not a role or venue
-chosen by the browser. Before an account can use synchronization, an
-administrator must set its `app_metadata.role` (`volunteer` or `committee`)
-and `app_metadata.venue_id`; optional `zone_id`, `assignment`, and
-`assigned_committee_id` metadata can provide assignment details. The supplied
-demo committee signup assigns the demo venue, but the existing public
-volunteer signup does not provision trusted venue metadata. Volunteer
-accounts therefore need an administrator to assign those claims before the
-new synchronization and communication APIs will authorize them. Configure
-real venues and account assignments in Supabase before using this system for
-non-demo work.
+chosen by the browser. Protected endpoints require both an authorised role
+and a trusted venue claim. See
+[docs/STAFF_AUTHENTICATION.md](docs/STAFF_AUTHENTICATION.md) for controlled
+provisioning and invitation setup. Configure real venues and account
+assignments in Supabase before using this system for non-demo work.
 
 Area crowd monitoring uses only verified numeric observations matching the
 volunteer's trusted venue and assigned area. Configure `venue_areas` with the
@@ -240,7 +213,9 @@ The API is available at `http://127.0.0.1:8000`:
 
 - `GET /` — API name, version and purpose
 - `GET /health` — service health status
-- `POST /auth/demo-committee-signup` — local, flag-gated committee account creation
+- `POST /auth/invitations/volunteer` — committee-authorised volunteer invitation
+- `POST /auth/invitations/committee` — committee-authorised committee invitation
+- `POST /auth/invitations/redeem` — one-time invitation redemption
 - `GET /docs` — interactive API documentation
 
 Backend endpoint tests can be run with

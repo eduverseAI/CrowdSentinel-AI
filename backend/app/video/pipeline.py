@@ -7,7 +7,11 @@ import cv2
 from app.video.aggregation import aggregate_results, make_frame_analysis
 from app.video.annotation import annotate_frame
 from app.video.config import SAMPLE_INTERVAL_SECONDS
-from app.video.detectors.base import PersonDetector
+from app.video.detectors.base import InvalidFrameError, PersonDetector
+from app.video.experiments.density import (
+    aggregate_video_spatial_concentration,
+    compute_spatial_concentration,
+)
 from app.video.frame_extraction import extract_sampled_frames
 from app.video.schemas import VideoAnalysisResult
 from app.video.validation import VideoMetadata
@@ -23,6 +27,7 @@ def analyze_video(
 ) -> VideoAnalysisResult:
     start = time.perf_counter()
     frames = []
+    concentration_grids = []
     writer: cv2.VideoWriter | None = None
     sample_count = 0
 
@@ -32,9 +37,21 @@ def analyze_video(
             metadata.fps,
             interval_seconds=SAMPLE_INTERVAL_SECONDS,
         ):
-            detections = detector.detect(sampled.image)
+            try:
+                detections = detector.detect(sampled.image)
+            except InvalidFrameError:
+                # Skip invalid frames - they should not be counted as valid zero-detection frames
+                continue
+
             frames.append(
                 make_frame_analysis(sampled.timestamp_seconds, detections)
+            )
+            concentration_grids.append(
+                compute_spatial_concentration(
+                    detections,
+                    frame_width=sampled.image.shape[1],
+                    frame_height=sampled.image.shape[0],
+                )
             )
             annotated_frame = annotate_frame(sampled.image, detections)
 
@@ -75,4 +92,9 @@ def analyze_video(
         processing_duration_seconds=elapsed,
         model_name=detector.name,
     )
-    return VideoAnalysisResult(summary=summary, frames=frames)
+    experimental_spatial = aggregate_video_spatial_concentration(concentration_grids)
+    return VideoAnalysisResult(
+        summary=summary,
+        frames=frames,
+        experimental_spatial_concentration=experimental_spatial,
+    )

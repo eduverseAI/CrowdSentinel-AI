@@ -1,0 +1,158 @@
+/* Public Environmental Safety — Secondary Public Section */
+
+.public-environmental-safety {
+  padding: 30px 32px;
+  margin-top: 24px;
+  border-radius: var(--cs-radius-xl);
+  background: var(--cs-glass-bg);
+  backdrop-filter: var(--cs-glass-blur);
+  -webkit-backdrop-filter: var(--cs-glass-blur);
+  border: 1px solid var(--cs-glass-border);
+  box-shadow: var(--cs-glass-shadow);
+}
+
+.pes-header h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pes-subtitle {
+  margin: 6px 0 20px;
+  color: var(--cs-muted);
+  font-size: 13px;
+}
+
+.pes-weather-card {
+  padding: 20px;
+  border-radius: var(--cs-radius-md);
+  background: rgba(8, 17, 38, 0.62);
+  border: 1px solid rgba(148, 197, 255, 0.16);
+  display: grid;
+  gap: 18px;
+}
+
+.pes-weather-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pes-weather-icon {
+  font-size: 32px;
+}
+
+.pes-weather-details h3 {
+  margin: 0;
+  color: var(--cs-ink);
+  font-size: 16px;
+}
+
+.pes-temp {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.pes-temp-value {
+  color: var(--cs-cyan);
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pes-feels {
+  color: var(--cs-muted);
+  font-size: 12px;
+}
+
+.pes-weather-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.pes-weather-item {
+  padding: 12px 14px;
+  border-radius: var(--cs-radius-sm);
+  background: rgba(15, 32, 66, 0.55);
+  border: 1px solid rgba(148, 197, 255, 0.12);
+  display: grid;
+  gap: 4px;
+}
+
+.pes-label {
+  color: var(--cs-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pes-value {
+  color: var(--cs-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pes-prob,
+.pes-gusts {
+  color: var(--cs-cyan);
+  font-size: 11px;
+}
+
+.pes-advisories {
+  margin-top: 20px;
+}
+
+.pes-advisories h3 {
+  margin: 0 0 12px;
+  color: var(--cs-ink);
+  font-size: 16px;
+}
+
+.pes-advisories-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.pes-advisory-item {
+  padding: 16px;
+  border-radius: var(--cs-radius-md);
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  color: var(--cs-ink-secondary);
+  font-size: 13px;
+}
+
+.pes-advisory-item h4 {
+  margin: 0 0 6px;
+  color: #fde68a;
+  font-size: 14.5px;
+}
+
+.pes-advisory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  color: var(--cs-muted);
+  font-size: 11.5px;
+}
+
+.pes-disclaimer,
+.pes-loading,
+.pes-error {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(8, 17, 38, 0.55);
+  border: 1px solid rgba(148, 197, 255, 0.14);
+  color: var(--cs-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}

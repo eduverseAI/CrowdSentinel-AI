@@ -7,9 +7,10 @@ from urllib.request import Request, urlopen
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 
 from app.video.config import MODEL_PATH, MODEL_SHA256, MODEL_URL
-from app.video.detectors.base import Detection, Frame
+from app.video.detectors.base import Detection, Frame, InvalidFrameError
 
 _download_lock = Lock()
 
@@ -73,17 +74,41 @@ class YoloOnnxPersonDetector:
                 "Set VIDEO_YOLO_MODEL_PATH or allow the pinned default model to download."
             )
 
-        self._net = cv2.dnn.readNetFromONNX(str(configured_path))
-        self._net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
+        try:
+            self._session = ort.InferenceSession(
+                str(configured_path),
+                providers=["CPUExecutionProvider"],
+            )
+            inputs = self._session.get_inputs()
+            if not inputs:
+                raise RuntimeError("ONNX model has no input tensors.")
+            self._input_name = inputs[0].name
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to load YOLO11n ONNX model with ONNX Runtime: {exc}"
+            ) from exc
 
     def detect(self, frame: Frame) -> list[Detection]:
+        # Validate input frame
+        if frame is None or frame.size == 0:
+            raise InvalidFrameError("Input frame is None or empty")
+        if frame.ndim != 3 or frame.shape[2] != 3:
+            raise InvalidFrameError("Frame must be a 3-channel image")
         height, width = frame.shape[:2]
+        if height <= 0 or width <= 0:
+            raise InvalidFrameError("Frame dimensions must be positive")
+
         scale = min(640 / width, 640 / height)
         resized_width = round(width * scale)
         resized_height = round(height * scale)
+        if resized_width <= 0 or resized_height <= 0:
+            raise InvalidFrameError("Resized dimensions must be positive")
         resized = cv2.resize(
             frame, (resized_width, resized_height), interpolation=cv2.INTER_LINEAR
         )
+        if resized.size == 0 or resized.shape[:2] != (resized_height, resized_width):
+            raise InvalidFrameError("Resized frame is invalid")
+
         canvas = np.full((640, 640, 3), 114, dtype=np.uint8)
         offset_x = (640 - resized_width) // 2
         offset_y = (640 - resized_height) // 2
@@ -95,8 +120,15 @@ class YoloOnnxPersonDetector:
         blob = cv2.dnn.blobFromImage(
             canvas, scalefactor=1 / 255.0, size=(640, 640), swapRB=True
         )
-        self._net.setInput(blob)
-        output = np.asarray(self._net.forward())
+        if blob.size == 0 or blob.shape != (1, 3, 640, 640):
+            raise InvalidFrameError("Failed to create valid input blob")
+        try:
+            outputs = self._session.run(None, {self._input_name: blob})
+        except Exception as exc:
+            raise RuntimeError(f"ONNX Runtime inference failed: {exc}") from exc
+        if not outputs:
+            raise RuntimeError("ONNX Runtime returned no outputs.")
+        output = np.asarray(outputs[0])
         if output.ndim == 3:
             output = output[0]
         if output.ndim != 2:

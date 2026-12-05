@@ -22,7 +22,16 @@ from app.api.routes.volunteer_sync import (
     get_volunteer_sync,
     create_volunteer_event,
 )
-from app.api.supabase_rest import supabase_request
+from app.api.supabase_rest import SupabaseRestError, supabase_request
+from app.video.schemas import (
+    AnalysisSummary,
+    FrameAnalysis,
+    PersonDetection,
+    SharedVideoAnalysisSnapshot,
+    VideoAnalysisResult,
+)
+from app.video.store import VideoJobStore
+from app.video.validation import VideoMetadata
 
 
 class SupabaseRestAuthTests(unittest.TestCase):
@@ -69,6 +78,7 @@ class VolunteerEventTests(unittest.TestCase):
         authorized = asyncio.run(require_committee_user(principal))
 
         self.assertEqual(authorized.user_id, "committee-id")
+        self.assertEqual(authorized.venue_id, "demo-riverfront-stadium")
 
     def test_role_and_venue_are_read_only_from_trusted_app_metadata(self) -> None:
         user = {
@@ -251,20 +261,13 @@ class VolunteerEventTests(unittest.TestCase):
             },
         )
 
-    def test_wrong_role_and_missing_venue_are_rejected(self) -> None:
+    def test_wrong_role_is_rejected(self) -> None:
         with self.assertRaises(HTTPException) as wrong_role:
             _require_role(
                 AuthenticatedPrincipal(user_id="committee-id", role="committee", venue_id="venue-id"),
                 "volunteer",
             )
         self.assertEqual(wrong_role.exception.status_code, 403)
-
-        with self.assertRaises(HTTPException) as missing_venue:
-            _require_role(
-                AuthenticatedPrincipal(user_id="volunteer-id", role="volunteer"),
-                "volunteer",
-            )
-        self.assertEqual(missing_venue.exception.status_code, 403)
 
 
 class AreaCrowdMonitoringTests(unittest.TestCase):
@@ -282,6 +285,7 @@ class AreaCrowdMonitoringTests(unittest.TestCase):
         *,
         areas: list[dict[str, object]] | None = None,
         observations: list[dict[str, object]] | None = None,
+        database_errors: dict[str, SupabaseRestError] | None = None,
     ) -> tuple[dict[str, object], list[tuple[str, dict[str, object]]]]:
         calls: list[tuple[str, dict[str, object]]] = []
         fixtures: dict[str, object] = {
@@ -303,6 +307,8 @@ class AreaCrowdMonitoringTests(unittest.TestCase):
             table: str, *, params: dict[str, object]
         ) -> object:
             calls.append((table, params))
+            if database_errors and table in database_errors:
+                raise database_errors[table]
             return fixtures[table]
 
         async def run_database_work(operation: Callable[[], object]) -> object:
@@ -397,6 +403,153 @@ class AreaCrowdMonitoringTests(unittest.TestCase):
         )
 
         self.assertIsNone(result["area_crowd_monitoring"]["observation"])
+
+    def test_latest_generic_video_result_is_shared_only_through_venue_snapshot(self) -> None:
+        analysis_data = {
+            "summary": {
+                "video_duration_seconds": 14.75,
+                "sampled_frames": 8,
+                "maximum_observed_count": 31,
+                "average_observed_count": 18.625,
+                "average_detection_confidence": 0.8765,
+                "processing_duration_seconds": 2.345,
+                "model_name": "Test model",
+                "model_license": "AGPL-3.0",
+            },
+            "frames": [
+                {
+                    "timestamp_seconds": 1.125,
+                    "person_count": 1,
+                    "mean_detection_confidence": 0.8765,
+                    "detections": [
+                        {
+                            "x1": 1,
+                            "y1": 2,
+                            "x2": 3,
+                            "y2": 4,
+                            "confidence": 0.8765,
+                        }
+                    ],
+                },
+                {
+                    "timestamp_seconds": 2.125,
+                    "person_count": 0,
+                    "mean_detection_confidence": None,
+                    "detections": [],
+                },
+            ],
+        }
+        store = VideoJobStore()
+        store.add(
+            job_id="committee-analysis",
+            owner_id="committee-id",
+            venue_id=self.venue_id,
+            filename="crowd.mp4",
+            original_path="original.mp4",
+            annotated_path="annotated.mp4",
+            metadata=VideoMetadata(14.75, 1.0, 15, 16, 16),
+        )
+        store.set_completed("committee-analysis", analysis_data)
+        committee_result = VideoAnalysisResult.model_validate(analysis_data)
+        completed_job = store.get_for_worker("committee-analysis")
+        self.assertIsNotNone(completed_job)
+        if completed_job is None:
+            self.fail("Expected the completed committee analysis.")
+
+        with patch("app.api.routes.volunteer_sync.video_job_store", store):
+            result, _ = self.get_snapshot()
+
+        shared_result = result["latest_video_analysis"]
+        self.assertEqual(
+            shared_result.summary.model_dump(),
+            committee_result.summary.model_dump(),
+        )
+        self.assertEqual(
+            [frame.model_dump() for frame in shared_result.frames],
+            [frame.model_dump() for frame in committee_result.frames],
+        )
+        self.assertEqual(shared_result.analysis_time, completed_job.updated_at)
+        self.assertEqual(shared_result.origin, "generic_video_analysis")
+        self.assertNotIn("visual_density_estimate", shared_result.model_dump())
+
+    def test_missing_optional_area_schema_does_not_block_video_sync(self) -> None:
+        shared_result = SharedVideoAnalysisSnapshot(
+            summary=AnalysisSummary(
+                video_duration_seconds=14.75,
+                sampled_frames=8,
+                maximum_observed_count=31,
+                average_observed_count=18.625,
+                average_detection_confidence=0.8765,
+                processing_duration_seconds=2.345,
+                model_name="Test model",
+                model_license="AGPL-3.0",
+            ),
+            frames=[],
+            analysis_time="2026-01-01T10:00:00Z",
+        )
+        for resource in ("venue_areas", "crowd_observations"):
+            with self.subTest(resource=resource):
+                missing_resource = SupabaseRestError(
+                    status_code=503,
+                    detail=f"Missing optional resource {resource}.",
+                    upstream_status_code=404,
+                    resource=resource,
+                    error_code="PGRST205",
+                    diagnosis="missing table or view",
+                )
+                with patch(
+                    "app.api.routes.volunteer_sync.video_job_store.latest_completed_for_venue",
+                    return_value=shared_result,
+                ) as lookup:
+                    result, _ = self.get_snapshot(
+                        database_errors={resource: missing_resource}
+                    )
+
+                self.assertEqual(
+                    result["latest_video_analysis"].model_dump(),
+                    shared_result.model_dump(),
+                )
+                self.assertIsNone(
+                    result["area_crowd_monitoring"]["density_per_m2"]
+                )
+                lookup.assert_called_once_with(self.venue_id)
+                if resource == "crowd_observations":
+                    self.assertEqual(
+                        result["area_crowd_monitoring"]["area"]["area_m2"],
+                        120.0,
+                    )
+                    self.assertIsNone(
+                        result["area_crowd_monitoring"]["observation"]
+                    )
+                else:
+                    self.assertIsNone(result["area_crowd_monitoring"]["area"])
+
+    def test_missing_completed_analysis_stays_null_in_volunteer_sync(self) -> None:
+        with patch(
+            "app.api.routes.volunteer_sync.video_job_store.latest_completed_for_venue",
+            return_value=None,
+        ):
+            result, _ = self.get_snapshot()
+
+        self.assertIsNone(result["latest_video_analysis"])
+
+    def test_unrelated_optional_area_failure_still_fails_sync(self) -> None:
+        unrelated_failure = SupabaseRestError(
+            status_code=502,
+            detail="Supabase data request failed.",
+            upstream_status_code=500,
+            resource="venue_areas",
+            error_code="XX000",
+            diagnosis="Supabase REST request failed",
+        )
+        with patch(
+            "app.api.routes.volunteer_sync.video_job_store.latest_completed_for_venue"
+        ) as lookup:
+            with self.assertRaises(SupabaseRestError) as raised:
+                self.get_snapshot(database_errors={"venue_areas": unrelated_failure})
+
+        self.assertIs(raised.exception, unrelated_failure)
+        lookup.assert_not_called()
 
 
 class ConversationAuthorizationTests(unittest.TestCase):

@@ -83,12 +83,20 @@ density estimation, and optical flow are not configured.
 
 ## Area crowd monitoring integration boundary
 
-Video-analysis jobs are owned by the uploading committee account and have no
-venue or area assignment. Their frame counts must not be presented as
-volunteer-area observations. The volunteer dashboard uses verified,
-area-scoped records from `crowd_observations` instead; the area name and
-measurement come from `venue_areas`. These records require an explicit
-verification status and source before they can be shown as counts.
+Video-analysis jobs are owned by the uploading committee account and are
+associated with that account's trusted venue, but not with a venue area.
+Completed generic results are shared with volunteers authorized for that same
+venue through the existing volunteer sync response. The shared result reuses
+the stored summary and sampled-frame records, including the completion time;
+it does not run inference again. Per-frame mean confidence is calculated once
+from the rounded box confidences in the pipeline result and is displayed
+identically in both dashboards.
+
+Generic frame counts must not be presented as volunteer-area observations or
+used to calculate crowd density. The volunteer dashboard keeps the measured
+area and verified, area-scoped `crowd_observations` separate. Those registered
+observations require an explicit verification status and source before they
+can be shown as area counts.
 
 A future video integration should add an explicit, authorized venue/area
 selection to a job and preserve that association in its stored result. Only a

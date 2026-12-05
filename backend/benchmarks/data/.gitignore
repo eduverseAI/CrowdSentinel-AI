@@ -1,0 +1,3 @@
+# Keep private benchmark frames and raw footage local only
+*
+!.gitignore

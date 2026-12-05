@@ -2,7 +2,15 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from threading import RLock
 
-from app.video.schemas import AnalysisSummary, JobStatus, VideoJobResponse
+from app.video.schemas import (
+    AnalysisSummary,
+    JobStatus,
+    SharedVideoAnalysisSnapshot,
+    VideoAnalysisResult,
+    VideoJobResponse,
+    VolunteerSpatialConcentrationSummary,
+    compute_top3_spatial_percentages,
+)
 from app.video.validation import VideoMetadata
 
 
@@ -14,6 +22,7 @@ class VideoJobQueueFullError(Exception):
 class StoredVideoJob:
     job_id: str
     owner_id: str
+    venue_id: str | None
     filename: str
     original_path: str
     annotated_path: str
@@ -26,6 +35,7 @@ class StoredVideoJob:
     frame_count: int
     width: int
     height: int
+    enable_abnormal_flow: bool = False
     error: str | None = None
     result: dict[str, object] | None = None
 
@@ -70,11 +80,14 @@ class VideoJobStore:
         original_path: str,
         annotated_path: str,
         metadata: VideoMetadata,
+        venue_id: str | None = None,
+        enable_abnormal_flow: bool = False,
     ) -> StoredVideoJob:
         now = datetime.now(timezone.utc).isoformat()
         job = StoredVideoJob(
             job_id=job_id,
             owner_id=owner_id,
+            venue_id=venue_id,
             filename=filename,
             original_path=original_path,
             annotated_path=annotated_path,
@@ -87,6 +100,7 @@ class VideoJobStore:
             frame_count=metadata.frame_count,
             width=metadata.width,
             height=metadata.height,
+            enable_abnormal_flow=enable_abnormal_flow,
         )
         with self._lock:
             active_count = sum(
@@ -122,6 +136,36 @@ class VideoJobStore:
                 reverse=True,
             )
             return [job.public_response() for job in jobs[:50]]
+
+    def latest_completed_for_venue(
+        self, venue_id: str
+    ) -> SharedVideoAnalysisSnapshot | None:
+        with self._lock:
+            completed_jobs = [
+                job
+                for job in self._jobs.values()
+                if job.venue_id == venue_id and job.status == "completed"
+            ]
+            if not completed_jobs:
+                return None
+            job = max(completed_jobs, key=lambda item: item.updated_at)
+            if job.result is None:
+                raise ValueError("A completed video analysis has no result.")
+            analysis = VideoAnalysisResult.model_validate(job.result)
+
+            # Compute volunteer-facing spatial concentration summary (top 3 percentages only)
+            volunteer_spatial = None
+            if analysis.experimental_spatial_concentration is not None:
+                volunteer_spatial = compute_top3_spatial_percentages(
+                    analysis.experimental_spatial_concentration.relative_concentration
+                )
+
+            return SharedVideoAnalysisSnapshot(
+                summary=analysis.summary,
+                frames=analysis.frames,
+                analysis_time=job.updated_at,
+                volunteer_spatial_concentration=volunteer_spatial,
+            )
 
     def set_processing(self, job_id: str) -> None:
         with self._lock:

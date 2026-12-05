@@ -8,7 +8,7 @@ export default function BrandMark({
   href = "#",
 }: BrandMarkProps) {
   return (
-    <a className="brand" href={href} aria-label="CrowdSentinel AI home">
+    <a className="brand" href={href} aria-label="CrowdSentinel home">
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 40 40" fill="none">
           <path
@@ -28,7 +28,6 @@ export default function BrandMark({
       {!compact && (
         <span className="brand-name">
           Crowd<span>Sentinel</span>
-          <small>AI</small>
         </span>
       )}
     </a>

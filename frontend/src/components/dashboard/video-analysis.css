@@ -12,6 +12,38 @@
 .video-submit-button:disabled { cursor: not-allowed; opacity: .52; }
 .video-upload-form > small { color: #8d8793; font-size: 8px; line-height: 1.5; }
 .video-file-selected { margin: 0; color: #5b5368; font-size: 8px; overflow-wrap: anywhere; }
+
+.video-abnormal-flow-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid #efecf2;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 8px;
+  color: #514a5b;
+  cursor: pointer;
+}
+
+.video-abnormal-flow-option input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: #6042a2;
+}
+
+.video-abnormal-flow-option small {
+  color: #8d8793;
+  font-size: 7px;
+  line-height: 1.4;
+  margin-left: 18px;
+}
+
+.video-abnormal-flow-option:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .video-upload-progress { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 8px; color: #7d7785; font-size: 8px; }
 .video-upload-progress progress,
 .video-processing-progress { width: 100%; height: 8px; accent-color: #6b50a0; }
@@ -48,6 +80,18 @@
 .video-frame-table th,
 .video-frame-table td { padding: 8px; border-top: 1px solid #f0edf3; color: #655d6e; font-size: 8px; }
 .video-frame-table th { position: sticky; top: 0; color: #726b7b; background: #faf9fb; }
+
+.experimental-analysis-results {
+  display: grid;
+  gap: 12px;
+}
+
+.experimental-analysis-results > h3 {
+  margin: 0;
+  color: #494252;
+  font-size: 10px;
+}
+
 .video-analysis-history { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 12px; border: 1px solid #ece9f0; border-radius: 8px; background: #fcfbfd; }
 .video-history-list { display: grid; max-height: 420px; overflow: auto; border: 1px solid #efecf2; border-radius: 6px; background: #fff; }
 .video-history-item { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 9px; border: 0; border-bottom: 1px solid #f0edf3; color: inherit; background: transparent; text-align: left; cursor: pointer; }
@@ -74,4 +118,26 @@
   .video-result-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .video-upload-controls { align-items: stretch; flex-direction: column; }
   .video-submit-button { width: 100%; }
+}
+
+
+/* Liquid Glass Overrides for Video Analysis */
+.video-module-card .video-dropzone,
+.video-module-card .video-player-card,
+.video-module-card .video-job-item,
+.video-module-card .video-summary-stat {
+  background: rgba(8, 17, 38, 0.62) !important;
+  border-color: rgba(148, 197, 255, 0.18) !important;
+  color: var(--cs-ink-secondary) !important;
+}
+
+.video-module-card .video-job-item.active {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border-color: var(--cs-cyan) !important;
+}
+
+.video-module-card .video-summary-stat strong,
+.video-module-card h3,
+.video-module-card h4 {
+  color: var(--cs-ink) !important;
 }

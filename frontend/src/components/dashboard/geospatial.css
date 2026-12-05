@@ -94,3 +94,20 @@
   .geo-venue-canvas { height: min(76vw, 340px); min-height: 245px; }
   .geo-simulation-actions { grid-template-columns: 1fr; }
 }
+
+
+/* Liquid Glass Overrides for Geospatial Map */
+.geospatial-card .geo-venue-tab,
+.geospatial-card .geo-pathway-card,
+.geospatial-card .geo-stat-tile {
+  background: rgba(8, 17, 38, 0.65) !important;
+  border-color: rgba(148, 197, 255, 0.18) !important;
+  color: var(--cs-ink-secondary) !important;
+}
+
+.geospatial-card .geo-venue-tab.active,
+.geospatial-card .geo-pathway-card.selected {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border-color: var(--cs-cyan) !important;
+  color: var(--cs-ink) !important;
+}

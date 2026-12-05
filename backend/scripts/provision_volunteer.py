@@ -109,6 +109,11 @@ def _preflight(client: Any, user_id: str) -> dict[str, Any]:
         raise ProvisioningError(
             "The target account has invalid app_metadata; no update was made."
         )
+    if existing_metadata.get("role") in {"committee", "volunteer"}:
+        raise ProvisioningError(
+            "The target account already has an authorised CrowdSentinel role; "
+            "no update was made."
+        )
 
     venue_response = (
         client.table("venues")
