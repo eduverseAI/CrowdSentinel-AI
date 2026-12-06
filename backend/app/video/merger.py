@@ -5,6 +5,8 @@ core YOLO analysis results, maintaining backward compatibility and proper
 typing for all experimental features.
 """
 
+from __future__ import annotations
+
 from typing import Any
 
 from app.video.schemas import (
@@ -23,7 +25,7 @@ def merge_analysis_results(
     summary: AnalysisSummary,
     frames: list[FrameAnalysis],
     experimental_spatial_concentration: ExperimentalSpatialConcentrationResult | None = None,
-    experimental_abnormal_flow: "ExperimentalAbnormalFlowResult" | None = None,
+    experimental_abnormal_flow: ExperimentalAbnormalFlowResult | None = None,
 ) -> dict[str, Any]:
     """Merge core analysis results with optional experimental results.
 
