@@ -1,5 +1,7 @@
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -61,9 +63,49 @@ async def limit_video_upload_content_length(request: Request, call_next):
     return await call_next(request)
 
 
+LOCAL_DEV_ORIGIN_REGEX = r"^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
+
+
+def parse_cors_origins(raw: str | None) -> list[str]:
+    """Parse and validate comma-separated CORS_ORIGINS without allowing wildcards."""
+    if not raw:
+        return []
+    origins: list[str] = []
+    seen: set[str] = set()
+    for entry in raw.split(","):
+        candidate = entry.strip()
+        if not candidate:
+            continue
+        if "*" in candidate:
+            raise ValueError(
+                "CORS_ORIGINS cannot contain wildcard '*' entries; specify explicit origins."
+            )
+        parsed = urlsplit(candidate)
+        if (
+            parsed.scheme.lower() not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError(
+                f"Invalid origin in CORS_ORIGINS: expected scheme://host[:port], got {candidate!r}."
+            )
+        normalized = f"{parsed.scheme.lower()}://{parsed.netloc}"
+        if normalized not in seen:
+            seen.add(normalized)
+            origins.append(normalized)
+    return origins
+
+
+CORS_ALLOW_ORIGINS = parse_cors_origins(os.environ.get("CORS_ORIGINS"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$",
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_origin_regex=LOCAL_DEV_ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],

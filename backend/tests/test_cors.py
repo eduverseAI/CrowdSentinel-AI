@@ -1,7 +1,10 @@
 import asyncio
 import unittest
 
-from app.main import app
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.main import LOCAL_DEV_ORIGIN_REGEX, app, parse_cors_origins
 
 
 async def send_request(
@@ -10,6 +13,7 @@ async def send_request(
     origin: str,
     requested_method: str | None = None,
     requested_headers: str | None = None,
+    target_app=app,
 ) -> dict[bytes, bytes]:
     headers = [(b"origin", origin.encode("ascii"))]
     if requested_method:
@@ -47,7 +51,7 @@ async def send_request(
     async def send(message: dict[str, object]) -> None:
         messages.append(message)
 
-    await app(scope, receive, send)
+    await target_app(scope, receive, send)
     return dict(messages[0]["headers"])
 
 
@@ -100,3 +104,95 @@ class CorsTests(unittest.TestCase):
             )
         )
         self.assertNotIn(b"access-control-allow-origin", headers)
+
+    def _build_cors_test_app(self, cors_origins_raw: str | None) -> FastAPI:
+        test_app = FastAPI()
+        test_app.add_middleware(
+            CORSMiddleware,
+            allow_origins=parse_cors_origins(cors_origins_raw),
+            allow_origin_regex=LOCAL_DEV_ORIGIN_REGEX,
+            allow_credentials=False,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+        @test_app.get("/health")
+        def _health() -> dict[str, str]:
+            return {"status": "ok"}
+
+        return test_app
+
+    def test_single_configured_vercel_origin_is_allowed_with_localhost(self) -> None:
+        test_app = self._build_cors_test_app("https://your-project.vercel.app")
+        vercel_headers = asyncio.run(
+            send_request(
+                "OPTIONS",
+                "/health",
+                "https://your-project.vercel.app",
+                requested_method="GET",
+                requested_headers="authorization,content-type",
+                target_app=test_app,
+            )
+        )
+        self.assertEqual(
+            vercel_headers[b"access-control-allow-origin"],
+            b"https://your-project.vercel.app",
+        )
+        self.assertNotIn(b"access-control-allow-credentials", vercel_headers)
+
+        local_headers = asyncio.run(
+            send_request(
+                "GET",
+                "/health",
+                "http://localhost:5173",
+                target_app=test_app,
+            )
+        )
+        self.assertEqual(
+            local_headers[b"access-control-allow-origin"],
+            b"http://localhost:5173",
+        )
+
+    def test_multiple_origins_whitespace_and_empty_entries(self) -> None:
+        raw = " , https://your-project.vercel.app/ , , https://your-custom-domain.com , https://your-project.vercel.app "
+        parsed = parse_cors_origins(raw)
+        self.assertEqual(
+            parsed,
+            ["https://your-project.vercel.app", "https://your-custom-domain.com"],
+        )
+
+        test_app = self._build_cors_test_app(raw)
+        custom_headers = asyncio.run(
+            send_request(
+                "GET",
+                "/health",
+                "https://your-custom-domain.com",
+                target_app=test_app,
+            )
+        )
+        self.assertEqual(
+            custom_headers[b"access-control-allow-origin"],
+            b"https://your-custom-domain.com",
+        )
+
+        rejected_headers = asyncio.run(
+            send_request(
+                "GET",
+                "/health",
+                "https://unconfigured-site.example",
+                target_app=test_app,
+            )
+        )
+        self.assertNotIn(b"access-control-allow-origin", rejected_headers)
+
+    def test_wildcard_or_invalid_cors_origins_raise_value_error(self) -> None:
+        for bad in (
+            "*",
+            "https://*.vercel.app",
+            "ftp://example.com",
+            "https://example.com/path",
+            "not-a-url",
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    parse_cors_origins(bad)
