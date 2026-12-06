@@ -25,9 +25,11 @@ def reset_rate_limit():
 
 
 class _FakeApiError(Exception):
-    def __init__(self, code: int, message: str = "API error"):
+    def __init__(self, code: int, message: str = "API error", status: str | None = None):
         super().__init__(message)
         self.code = code
+        self.message = message
+        self.status = status
 
 
 class TestPublicHelpAPI:
@@ -85,7 +87,7 @@ class TestPublicHelpAPI:
 
     @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
     @patch("google.genai.Client")
-    def test_chat_gemini_history_validation(self, mock_client_class):
+    def test_chat_gemini_history_validation_and_system_instruction(self, mock_client_class):
         mock_client = MagicMock()
         mock_client_class.return_value = mock_client
         mock_response = MagicMock()
@@ -105,10 +107,111 @@ class TestPublicHelpAPI:
             },
         )
         assert response.status_code == 200
+        kwargs = mock_client.models.generate_content.call_args[1]
+        contents = kwargs["contents"]
+        config = kwargs["config"]
+        assert config.system_instruction == public_help_module.SYSTEM_INSTRUCTION
+        assert [c.role for c in contents] == ["user", "model", "user"]
+        assert contents[0].parts[0].text == "Valid"
+        assert contents[1].parts[0].text == "Also valid"
+        assert contents[2].parts[0].text == "Test"
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("google.genai.Client")
+    def test_first_message_skips_synthetic_welcome_message(self, mock_client_class):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_response = MagicMock()
+        mock_response.text = "Hello! Ask away."
+        mock_client.models.generate_content.return_value = mock_response
+
+        response = client.post(
+            "/public/help/chat",
+            json={
+                "message": "What is CrowdSentinel?",
+                "conversation_history": [
+                    {"role": "assistant", "content": "Welcome to the CrowdSentinel Help Centre."},
+                ],
+            },
+        )
+        assert response.status_code == 200
         contents = mock_client.models.generate_content.call_args[1]["contents"]
-        assert len(contents) == 5
-        assert contents[2].role == "user"
-        assert contents[3].role == "model"
+        assert [c.role for c in contents] == ["user"]
+        assert contents[0].parts[0].text == "What is CrowdSentinel?"
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("google.genai.Client")
+    def test_consecutive_same_role_and_retry_normalization(self, mock_client_class):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_response = MagicMock()
+        mock_response.text = "Normalized reply."
+        mock_client.models.generate_content.return_value = mock_response
+
+        response = client.post(
+            "/public/help/chat",
+            json={
+                "message": "Follow-up question",
+                "conversation_history": [
+                    {"role": "assistant", "content": "Ignored leading welcome"},
+                    {"role": "user", "content": "First question"},
+                    {"role": "user", "content": "Clarification"},
+                    {"role": "assistant", "content": "First answer"},
+                    {"role": "assistant", "content": "Extra detail"},
+                    {"role": "user", "content": "Failed previous attempt"},
+                ],
+            },
+        )
+        assert response.status_code == 200
+        contents = mock_client.models.generate_content.call_args[1]["contents"]
+        assert [c.role for c in contents] == ["user", "model", "user"]
+        assert "First question" in contents[0].parts[0].text
+        assert "Clarification" in contents[0].parts[0].text
+        assert "First answer" in contents[1].parts[0].text
+        assert "Extra detail" in contents[1].parts[0].text
+        assert "Failed previous attempt" in contents[2].parts[0].text
+        assert "Follow-up question" in contents[2].parts[0].text
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("google.genai.Client")
+    def test_empty_and_malformed_history_produces_single_user_turn(self, mock_client_class):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_response = MagicMock()
+        mock_response.text = "OK."
+        mock_client.models.generate_content.return_value = mock_response
+
+        for bad_history in (None, [], [{}, {"role": "system", "content": "x"}, {"role": "user", "content": "   "}]):
+            mock_client.models.generate_content.reset_mock()
+            response = client.post(
+                "/public/help/chat",
+                json={"message": "Hello", "conversation_history": bad_history},
+            )
+            assert response.status_code == 200
+            contents = mock_client.models.generate_content.call_args[1]["contents"]
+            assert [c.role for c in contents] == ["user"]
+            assert contents[0].parts[0].text == "Hello"
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("app.api.routes.public_help._call_gemini", new_callable=AsyncMock)
+    def test_provider_error_logging_redacts_secrets_and_truncates(self, mock_call_gemini, caplog):
+        long_detail = (
+            "Bad request with key=my_secret_value and AIzaSyDummySecretKey1234567890 "
+            + ("x" * 250)
+        )
+        mock_call_gemini.side_effect = _FakeApiError(400, long_detail, status="INVALID_ARGUMENT")
+        with caplog.at_level("WARNING", logger=public_help_module.logger.name):
+            response = client.post("/public/help/chat", json={"message": "Private user prompt"})
+        assert response.status_code == 400
+        assert "AIzaSy" not in response.json()["detail"]
+        log_output = "\n".join(r.getMessage() for r in caplog.records)
+        assert "provider_status=INVALID_ARGUMENT" in log_output
+        assert "AIzaSyDummySecretKey1234567890" not in log_output
+        assert "my_secret_value" not in log_output
+        assert "[REDACTED_KEY]" in log_output
+        assert "key=[REDACTED]" in log_output
+        assert "Private user prompt" not in log_output
+        assert "..." in log_output
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("app.api.routes.public_help.GEMINI_API_KEY", None)

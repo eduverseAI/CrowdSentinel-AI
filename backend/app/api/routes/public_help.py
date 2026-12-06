@@ -8,6 +8,7 @@ Provides:
 import asyncio
 import logging
 import os
+import re
 import time
 from typing import Optional
 
@@ -122,36 +123,52 @@ class ChatResponse(BaseModel):
 def _build_contents(message: str, history: Optional[list] = None):
     from google.genai import types
 
-    contents = [
-        types.Content(role="user", parts=[types.Part(text=SYSTEM_INSTRUCTION)]),
-        types.Content(
-            role="model",
-            parts=[
-                types.Part(
-                    text="Understood. I am the CrowdSentinel Help Centre assistant and will answer accurately within these guidelines."
-                )
-            ],
-        ),
-    ]
+    normalized_turns: list[tuple[str, str]] = []
 
     if history:
         for msg in history[-6:]:
             if not isinstance(msg, dict):
                 continue
-            role = msg.get("role")
-            content = msg.get("content", "")
-            if role == "assistant":
+            raw_role = msg.get("role")
+            raw_content = msg.get("content", "")
+            if raw_role == "assistant" or raw_role == "model":
                 role = "model"
-            elif role != "user":
+            elif raw_role == "user":
+                role = "user"
+            else:
                 continue
-            if not isinstance(content, str) or not content.strip():
+
+            if not isinstance(raw_content, str):
                 continue
-            cleaned = content.strip()
+            cleaned = raw_content.strip()
+            if not cleaned:
+                continue
             if len(cleaned) > 5000:
                 cleaned = cleaned[:5000] + "... [truncated]"
-            contents.append(types.Content(role=role, parts=[types.Part(text=cleaned)]))
 
-    contents.append(types.Content(role="user", parts=[types.Part(text=message)]))
+            # Gemini expects conversations to start with a 'user' turn, not a synthetic greeting.
+            if not normalized_turns and role == "model":
+                continue
+
+            # Preserve meaning while enforcing strict user/model alternation.
+            if normalized_turns and normalized_turns[-1][0] == role:
+                prev_role, prev_text = normalized_turns[-1]
+                if prev_text != cleaned:
+                    normalized_turns[-1] = (prev_role, f"{prev_text}\n\n{cleaned}")
+            else:
+                normalized_turns.append((role, cleaned))
+
+    final_user_text = message.strip()
+    if normalized_turns and normalized_turns[-1][0] == "user":
+        _, prev_user_text = normalized_turns.pop()
+        if prev_user_text and prev_user_text != final_user_text:
+            final_user_text = f"{prev_user_text}\n\n{final_user_text}"
+
+    contents = [
+        types.Content(role=role, parts=[types.Part(text=text)])
+        for role, text in normalized_turns
+    ]
+    contents.append(types.Content(role="user", parts=[types.Part(text=final_user_text)]))
     return contents
 
 
@@ -176,6 +193,7 @@ async def _call_gemini(message: str, history: Optional[list] = None) -> str:
             model=model_name,
             contents=contents,
             config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
                 temperature=0.3,
                 max_output_tokens=1024,
             ),
@@ -197,10 +215,38 @@ def _extract_status_code(exc: Exception) -> int | None:
     return None
 
 
+def _sanitize_provider_error(exc: Exception) -> tuple[str | None, str]:
+    provider_status_raw = getattr(exc, "status", None)
+    provider_status = (
+        str(provider_status_raw).strip()[:64]
+        if isinstance(provider_status_raw, str) and provider_status_raw.strip()
+        else None
+    )
+    raw_msg = getattr(exc, "message", None)
+    msg_str = str(raw_msg).strip() if isinstance(raw_msg, str) and raw_msg.strip() else type(exc).__name__
+    msg_str = re.sub(r"AIza[0-9A-Za-z_-]+", "[REDACTED_KEY]", msg_str)
+    msg_str = re.sub(
+        r"(?i)(api[_-]?key|key|token|authorization|bearer)\s*([:=])\s*[^\s&\"',}]+",
+        r"\1\2[REDACTED]",
+        msg_str,
+    )
+    if len(msg_str) > 200:
+        msg_str = msg_str[:200] + "..."
+    return provider_status, msg_str
+
+
 def _raise_safe_gemini_http_error(exc: Exception) -> None:
     code = _extract_status_code(exc)
     error_type = type(exc).__name__
-    logger.warning("Gemini request failed: type=%s status=%s model=%s", error_type, code, _effective_model())
+    provider_status, sanitized_detail = _sanitize_provider_error(exc)
+    logger.warning(
+        "Gemini request failed: type=%s code=%s provider_status=%s detail=%s model=%s",
+        error_type,
+        code,
+        provider_status,
+        sanitized_detail,
+        _effective_model(),
+    )
 
     if isinstance(exc, asyncio.TimeoutError):
         raise HTTPException(
