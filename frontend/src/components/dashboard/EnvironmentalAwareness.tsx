@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 import { videoAnalysisApi } from "../../lib/videoAnalysis";
+import {
+  formatWeatherFreshnessDetail,
+  formatWeatherLastUpdated,
+  getUnavailableWeatherHelp,
+  isWeatherStale,
+  toEnvironmentalAssessment,
+} from "../../lib/weather";
 import type {
   EnvironmentalWeatherResponse,
   EnvironmentalAssessmentResponse,
@@ -44,13 +51,10 @@ export default function EnvironmentalAwareness({
       setLoading(true);
       setError(null);
       try {
-        const [w, a] = await Promise.all([
-          videoAnalysisApi.environmental.getWeather(venueId),
-          videoAnalysisApi.environmental.getAssessment(venueId),
-        ]);
+        const w = await videoAnalysisApi.environmental.getWeather(venueId);
         if (!active) return;
         setWeather(w);
-        setAssessment(a);
+        setAssessment(toEnvironmentalAssessment(w));
       } catch (err) {
         if (!active) return;
         setError(err instanceof Error ? err.message : "Failed to load environmental data.");
@@ -89,17 +93,26 @@ function WeatherCard({ weather }: { weather: EnvironmentalWeatherResponse }) {
     <Card className="ea-card ea-weather-unavailable">
       <SectionHeader title="Current Weather" detail="Unavailable" />
       <p className="ea-unavailable">
-        {weather.error ? `Error: ${weather.error}` : "Weather data unavailable."}
+        {getUnavailableWeatherHelp(weather)}
       </p>
+      <p className="ea-indicators-note">Source: {weather.data_source || "Open-Meteo"}</p>
     </Card>
   );
+
+  const stale = isWeatherStale(weather);
+  const lastUpdated = formatWeatherLastUpdated(weather);
 
   return (
     <Card className="ea-card ea-weather">
       <SectionHeader
         title="Current Weather"
-        detail={`${weather.data_freshness === "fresh" ? "Live" : weather.data_freshness} · Source: ${weather.data_source}`}
+        detail={`${formatWeatherFreshnessDetail(weather)} · Weather data by ${weather.data_source || "Open-Meteo"}`}
       />
+      {stale && (
+        <p className="ea-unavailable" role="status">
+          Showing cached conditions (stale){weather.error ? `: ${weather.error}` : "."}
+        </p>
+      )}
       <div className="ea-weather-grid">
         <div className="ea-weather-item">
           <Icon name="cloud" size={28} />
@@ -138,8 +151,8 @@ function WeatherCard({ weather }: { weather: EnvironmentalWeatherResponse }) {
         <div className="ea-weather-item">
           <Icon name="clock" size={28} />
           <div>
-            <span>Observed</span>
-            <strong>{new Date(c.observation_time).toLocaleString()}</strong>
+            <span>Last updated</span>
+            <strong>{lastUpdated}</strong>
           </div>
         </div>
       </div>

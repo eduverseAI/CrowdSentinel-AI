@@ -227,9 +227,15 @@ export interface EnvironmentalWeatherResponse {
   forecast_available: boolean;
   data_source: string;
   last_update: string | null;
+  observed_at?: string | null;
+  fetched_at?: string | null;
+  is_stale?: boolean;
+  provider_status?: string;
   data_freshness: "fresh" | "stale" | "unavailable";
   error: string | null;
   active_advisories: EnvironmentalAdvisory[];
+  indicators?: EnvironmentalIndicator[];
+  verified_observations?: EnvironmentalVerifiedReport[];
 }
 
 export interface EnvironmentalAdvisory {

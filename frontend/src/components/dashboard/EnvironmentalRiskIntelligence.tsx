@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 import { videoAnalysisApi } from "../../lib/videoAnalysis";
+import {
+  formatWeatherFreshnessDetail,
+  formatWeatherLastUpdated,
+  getUnavailableWeatherHelp,
+  isWeatherStale,
+  toEnvironmentalAssessment,
+} from "../../lib/weather";
 import type {
   EnvironmentalWeatherResponse,
   EnvironmentalAssessmentResponse,
@@ -59,15 +66,14 @@ export default function EnvironmentalRiskIntelligence({
       setLoading(true);
       setError(null);
       try {
-        const [w, a, adv, r] = await Promise.all([
+        const [w, adv, r] = await Promise.all([
           videoAnalysisApi.environmental.getWeather(venueId),
-          videoAnalysisApi.environmental.getAssessment(venueId),
           videoAnalysisApi.environmental.listAdvisories(),
           videoAnalysisApi.environmental.listReports(),
         ]);
         if (!active) return;
         setWeather(w);
-        setAssessment(a);
+        setAssessment(toEnvironmentalAssessment(w));
         setAdvisories(adv);
         setReports(r);
       } catch (err) {
@@ -224,19 +230,26 @@ function WeatherSummaryCard({ weather }: { weather: EnvironmentalWeatherResponse
     <Card className="eri-card eri-weather-unavailable">
       <SectionHeader title="Current Weather" detail="Unavailable" />
       <p className="eri-unavailable">
-        {weather.error ? `Error: ${weather.error}` : "Weather data unavailable. Venue coordinates may not be configured."}
-        <br />
-        <small>Configure latitude/longitude for this venue to enable weather intelligence.</small>
+        {getUnavailableWeatherHelp(weather)}
       </p>
+      <p className="eri-indicators-note">Weather data by {weather.data_source || "Open-Meteo"}</p>
     </Card>
   );
+
+  const stale = isWeatherStale(weather);
+  const lastUpdated = formatWeatherLastUpdated(weather);
 
   return (
     <Card className="eri-card eri-weather-summary">
       <SectionHeader
         title="Current Weather"
-        detail={`${weather.venue_name} · ${weather.data_freshness === "fresh" ? "Live" : weather.data_freshness}`}
+        detail={`${weather.venue_name} · ${formatWeatherFreshnessDetail(weather)}`}
       />
+      {stale && (
+        <p className="eri-unavailable" role="status">
+          Showing cached conditions (stale){weather.error ? `: ${weather.error}` : "."}
+        </p>
+      )}
       <div className="eri-weather-grid">
         <div className="eri-weather-item">
           <Icon name="cloud" size={24} />
@@ -275,9 +288,9 @@ function WeatherSummaryCard({ weather }: { weather: EnvironmentalWeatherResponse
         <div className="eri-weather-item">
           <Icon name="clock" size={24} />
           <div>
-            <span>Observed</span>
-            <strong>{new Date(c.observation_time).toLocaleString()}</strong>
-            <span className="eri-source">Source: {weather.data_source}</span>
+            <span>Last updated</span>
+            <strong>{lastUpdated}</strong>
+            <span className="eri-source">Weather data by {weather.data_source || "Open-Meteo"}</span>
           </div>
         </div>
       </div>

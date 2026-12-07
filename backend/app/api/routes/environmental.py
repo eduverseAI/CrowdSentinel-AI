@@ -93,9 +93,15 @@ class EnvironmentalWeatherResponse(BaseModel):
     forecast_available: bool
     data_source: str
     last_update: Optional[str]
+    observed_at: Optional[str] = None
+    fetched_at: Optional[str] = None
+    is_stale: bool = False
+    provider_status: str = "unavailable"
     data_freshness: str
     error: Optional[str]
     active_advisories: List[dict]
+    indicators: List[dict] = []
+    verified_observations: List[dict] = []
 
 
 class EnvironmentalAssessmentResponse(BaseModel):
@@ -229,8 +235,32 @@ async def get_weather_summary(venue_id: str) -> EnvironmentalWeatherResponse:
 
     advisories = advisories_result if advisories_result else []
 
+    verified_reports: List[dict] = []
+    try:
+        verified_reports = await _get_verified_environmental_reports(venue_id)
+    except HTTPException:
+        verified_reports = []
+
+    assessment = build_environmental_assessment(
+        venue_id=venue_id,
+        venue_name=coordinates.venue_name,
+        observation=weather.observation,
+        verified_reports=verified_reports,
+        weather_freshness=weather.data_freshness,
+    )
+
     # Build response
     observation = weather.observation
+    fetched_at_iso = (
+        weather.fetched_at.isoformat()
+        if weather.fetched_at
+        else (weather.last_successful_update.isoformat() if weather.last_successful_update else None)
+    )
+    observed_at_iso = (
+        weather.observed_at.isoformat()
+        if weather.observed_at
+        else (observation.observation_time.isoformat() if observation else None)
+    )
     response = {
         "venue_id": weather.venue_id,
         "venue_name": weather.venue_name,
@@ -241,7 +271,11 @@ async def get_weather_summary(venue_id: str) -> EnvironmentalWeatherResponse:
         "current_conditions": None,
         "forecast_available": weather.forecast is not None,
         "data_source": weather.observation.source if weather.observation else "Open-Meteo",
-        "last_update": weather.last_successful_update.isoformat() if weather.last_successful_update else None,
+        "last_update": fetched_at_iso,
+        "observed_at": observed_at_iso,
+        "fetched_at": fetched_at_iso,
+        "is_stale": weather.is_stale,
+        "provider_status": weather.provider_status,
         "data_freshness": weather.data_freshness,
         "error": weather.error,
         "active_advisories": [
@@ -257,6 +291,19 @@ async def get_weather_summary(venue_id: str) -> EnvironmentalWeatherResponse:
             }
             for a in advisories
         ],
+        "indicators": [
+            {
+                "concern_type": ind.concern_type,
+                "title": ind.title,
+                "description": ind.description,
+                "precaution": ind.precaution,
+                "severity": ind.severity,
+                "source": ind.source,
+                "details": ind.details,
+            }
+            for ind in assessment.indicators
+        ],
+        "verified_observations": assessment.verified_observations,
     }
 
     if observation:

@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 import { videoAnalysisApi } from "../lib/videoAnalysis";
+import {
+  formatWeatherFreshnessDetail,
+  formatWeatherLastUpdated,
+  getUnavailableWeatherHelp,
+  isWeatherStale,
+} from "../lib/weather";
 import type { EnvironmentalWeatherResponse } from "../types/videoAnalysis";
 import "./PublicEnvironmentalSafety.css";
 
@@ -49,7 +55,10 @@ export default function PublicEnvironmentalSafety() {
     </div>
   );
 
-  const { current_conditions, active_advisories, data_freshness, venue_name } = data;
+  const { current_conditions, active_advisories, venue_name } = data;
+  const stale = isWeatherStale(data);
+  const lastUpdated = formatWeatherLastUpdated(data);
+  const indicators = data.indicators ?? [];
 
   return (
     <section className="public-environmental-safety" id="environmental-safety" aria-labelledby="pes-title">
@@ -57,26 +66,69 @@ export default function PublicEnvironmentalSafety() {
         <header className="pes-header">
           <h2 id="pes-title">Environmental Safety</h2>
           <p className="pes-subtitle">
-            Current conditions and committee advisories for {venue_name}.
-            {data_freshness !== "fresh" && <span className="pes-freshness"> ({data_freshness})</span>}
+            {formatWeatherFreshnessDetail(data)} for {venue_name}. Weather data by{" "}
+            {data.data_source || "Open-Meteo"}.
           </p>
         </header>
 
-        {current_conditions && <WeatherCard conditions={current_conditions} />}
+        {stale && (
+          <div className="pes-disclaimer" role="status">
+            <strong>Cached weather shown:</strong> Live weather refresh is temporarily rate-limited
+            or unavailable{data.error ? ` (${data.error})` : ""}. Showing cached conditions from{" "}
+            {lastUpdated}.
+          </div>
+        )}
+
+        {current_conditions ? (
+          <WeatherCard
+            conditions={current_conditions}
+            lastUpdated={lastUpdated}
+            dataSource={data.data_source}
+          />
+        ) : (
+          <div className="pes-error" role="alert">
+            Current weather temporarily unavailable: {getUnavailableWeatherHelp(data)}
+          </div>
+        )}
+
+        {indicators.length > 0 && (
+          <div className="pes-advisories">
+            <h3>Environmental Indicators</h3>
+            <ul className="pes-advisories-list">
+              {indicators.map((ind, idx) => (
+                <li key={`${ind.concern_type}-${idx}`} className="pes-advisory-item">
+                  <h4>{ind.title}</h4>
+                  <p>{ind.description}</p>
+                  <div className="pes-precautions">
+                    <strong>Suggested precaution:</strong> {ind.precaution}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {active_advisories.length > 0 && <AdvisoriesList advisories={active_advisories} />}
 
         <div className="pes-disclaimer">
-          <strong>Important:</strong> This information is provided for general awareness only.
-          It is not a substitute for official weather warnings or instructions from authorised event personnel.
-          In an emergency, contact local emergency services directly.
+          <strong>Important:</strong> Weather data provided by Open-Meteo (CC BY 4.0) for general
+          awareness only. It is not a substitute for official weather warnings or instructions from
+          authorised event personnel. In an emergency, contact local emergency services directly.
         </div>
       </div>
     </section>
   );
 }
 
-function WeatherCard({ conditions }: { conditions: EnvironmentalWeatherResponse["current_conditions"] }) {
+function WeatherCard({
+  conditions,
+  lastUpdated,
+  dataSource,
+}: {
+  conditions: EnvironmentalWeatherResponse["current_conditions"];
+  lastUpdated: string;
+  dataSource: string;
+}) {
   if (!conditions) return null;
   return (
     <div className="pes-weather-card">
@@ -110,8 +162,9 @@ function WeatherCard({ conditions }: { conditions: EnvironmentalWeatherResponse[
           )}
         </div>
         <div className="pes-weather-item">
-          <span className="pes-label">Observed</span>
-          <span className="pes-value">{new Date(conditions.observation_time).toLocaleString()}</span>
+          <span className="pes-label">Last updated</span>
+          <span className="pes-value">{lastUpdated}</span>
+          <span className="pes-prob">Source: {dataSource || "Open-Meteo"}</span>
         </div>
       </div>
     </div>
