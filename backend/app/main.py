@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -129,3 +129,8 @@ def read_root() -> dict[str, str]:
         "version": app.version,
         "message": "Research and demonstration foundation API",
     }
+
+
+@app.head("/", include_in_schema=False)
+def head_root() -> Response:
+    return Response(status_code=200)
