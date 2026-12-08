@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { videoAnalysisApi } from "../lib/videoAnalysis";
+import type { HelpErrorCategory, HelpFAQEntry } from "../types/videoAnalysis";
 import "./HelpCentre.css";
 
 type MessageRole = "user" | "assistant";
@@ -46,6 +47,71 @@ export function buildConversationHistoryForApi(
   return sliced;
 }
 
+const ERROR_CATEGORY_MESSAGES: Record<HelpErrorCategory, string> = {
+  location_unsupported:
+    "AI assistant is temporarily unavailable from the server region. You can review the FAQ guidance below.",
+  auth_error:
+    "AI Help Centre configuration requires attention. You can review the FAQ guidance below.",
+  model_unavailable:
+    "Configured AI model is temporarily unavailable. You can review the FAQ guidance below.",
+  rate_limited:
+    "AI responses are temporarily rate-limited. Please wait a moment and try again.",
+  client_rate_limited:
+    "Too many requests. Please wait a moment before sending another question.",
+  timeout:
+    "AI response timed out. Please try again or review the FAQ guidance below.",
+  provider_unavailable:
+    "AI responses are temporarily unavailable. Please try again in a moment or review the FAQ guidance below.",
+  invalid_request:
+    "Your message could not be processed. Please rephrase and try again.",
+  unconfigured:
+    "AI Help Centre is not configured on the server. Please review the FAQ guidance below.",
+  network_error:
+    "Could not reach the Help Centre service. Check your connection or review the FAQ guidance below.",
+  unknown:
+    "AI responses are temporarily unavailable. Please try again shortly.",
+};
+
+export function formatHelpChatError(err: unknown): string {
+  if (typeof err === "object" && err !== null && "category" in err) {
+    const category = (err as { category?: string }).category as HelpErrorCategory | undefined;
+    if (category && category in ERROR_CATEGORY_MESSAGES) {
+      return ERROR_CATEGORY_MESSAGES[category];
+    }
+  }
+  if (err instanceof Error && err.message.trim()) {
+    return err.message;
+  }
+  return ERROR_CATEGORY_MESSAGES.unknown;
+}
+
+export function matchHelpFaqs(
+  query: string,
+  faqs: HelpFAQEntry[],
+  limit: number = 2,
+): HelpFAQEntry[] {
+  if (!faqs.length) return [];
+  const tokens = query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 3);
+  if (!tokens.length) {
+    return faqs.slice(0, limit);
+  }
+  const scored = faqs
+    .map((faq, index) => {
+      const haystack = `${faq.question} ${faq.answer}`.toLowerCase();
+      const score = tokens.reduce((acc, token) => (haystack.includes(token) ? acc + 1 : acc), 0);
+      return { faq, score, index };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  if (!scored.length) {
+    return faqs.slice(0, limit);
+  }
+  return scored.slice(0, limit).map((item) => item.faq);
+}
+
 function createWelcomeMessage(): ChatMessage {
   return {
     id: "welcome",
@@ -63,12 +129,28 @@ export default function HelpCentre() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cachedFaqs, setCachedFaqs] = useState<HelpFAQEntry[] | null>(null);
+  const [fallbackFaqs, setFallbackFaqs] = useState<HelpFAQEntry[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
+
+  const loadFallbackFaqs = async (query: string) => {
+    try {
+      let faqs = cachedFaqs;
+      if (!faqs) {
+        const faqResp = await videoAnalysisApi.publicHelp.getFaqs();
+        faqs = faqResp.faqs ?? [];
+        setCachedFaqs(faqs);
+      }
+      setFallbackFaqs(matchHelpFaqs(query, faqs));
+    } catch {
+      // Keep error banner clean if FAQ fetch is unreachable.
+    }
+  };
 
   const sendMessage = async () => {
     const text = input.trim();
@@ -87,6 +169,7 @@ export default function HelpCentre() {
     setInput("");
     setLoading(true);
     setError(null);
+    setFallbackFaqs([]);
 
     try {
       const result = await videoAnalysisApi.publicHelp.chat({
@@ -107,11 +190,8 @@ export default function HelpCentre() {
       setMessages((prev) =>
         prev.map((m) => (m.id === messageId ? { ...m, failed: true } : m)),
       );
-      setError(
-        err instanceof Error
-          ? err.message
-          : "AI responses are temporarily unavailable. Please try again shortly.",
-      );
+      setError(formatHelpChatError(err));
+      void loadFallbackFaqs(text);
     } finally {
       setLoading(false);
       inputRef.current?.focus();
@@ -128,6 +208,7 @@ export default function HelpCentre() {
   const clearChat = () => {
     setMessages([createWelcomeMessage()]);
     setError(null);
+    setFallbackFaqs([]);
     inputRef.current?.focus();
   };
 
@@ -192,6 +273,20 @@ export default function HelpCentre() {
           {error && (
             <div className="chat-error" role="alert">
               <span>{error}</span>
+            </div>
+          )}
+
+          {fallbackFaqs.length > 0 && (
+            <div className="help-centre-faq-fallback" aria-label="FAQ guidance">
+              <span className="suggestions-label">Verified Help Centre FAQ</span>
+              <div className="faq-fallback-list">
+                {fallbackFaqs.map((faq) => (
+                  <div key={faq.question} className="faq-fallback-item">
+                    <strong>{faq.question}</strong>
+                    <p>{faq.answer}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

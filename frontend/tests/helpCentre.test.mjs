@@ -38,7 +38,11 @@ try {
   Module._load = originalLoad;
 }
 
-const { buildConversationHistoryForApi } = helpModule.exports;
+const {
+  buildConversationHistoryForApi,
+  formatHelpChatError,
+  matchHelpFaqs,
+} = helpModule.exports;
 
 test("buildConversationHistoryForApi omits initial welcome message on first user turn", () => {
   const history = buildConversationHistoryForApi([
@@ -59,4 +63,30 @@ test("buildConversationHistoryForApi keeps completed exchanges and drops failed/
     { role: "user", content: "What is CrowdSentinel?" },
     { role: "assistant", content: "A crowd-awareness platform." },
   ]);
+});
+
+test("formatHelpChatError maps error categories safely without leaking internal text", () => {
+  const locationErr = Object.assign(new Error("raw detail"), { category: "location_unsupported" });
+  const rateLimitErr = Object.assign(new Error("raw quota"), { category: "rate_limited" });
+  const authErr = Object.assign(new Error("AIzaSecret"), { category: "auth_error" });
+
+  assert.ok(formatHelpChatError(locationErr).toLowerCase().includes("region"));
+  assert.ok(formatHelpChatError(rateLimitErr).toLowerCase().includes("rate-limited"));
+  assert.ok(!formatHelpChatError(authErr).includes("AIzaSecret"));
+});
+
+test("matchHelpFaqs prioritizes relevant CrowdSentinel FAQs and falls back cleanly", () => {
+  const faqs = [
+    { question: "What is CrowdSentinel?", answer: "A research crowd-awareness platform." },
+    { question: "How does video counting work?", answer: "It uses YOLO11n at 1 FPS." },
+    { question: "How to report an issue?", answer: "Use Report an Issue without an account." },
+  ];
+
+  const matched = matchHelpFaqs("How accurate is YOLO11n video counting?", faqs, 2);
+  assert.equal(matched.length, 2);
+  assert.equal(matched[0].question, "How does video counting work?");
+
+  const fallback = matchHelpFaqs("completely unrelated term xyz", faqs, 2);
+  assert.equal(fallback.length, 2);
+  assert.equal(fallback[0].question, "What is CrowdSentinel?");
 });

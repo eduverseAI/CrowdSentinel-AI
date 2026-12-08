@@ -17,7 +17,20 @@ import type {
   PublicFeedbackResponse,
   PublicFeedbackUpdate,
   PublicFeedbackReport,
+  HelpErrorCategory,
 } from "../types/videoAnalysis";
+
+export class ApiRequestError extends Error {
+  status?: number;
+  category?: HelpErrorCategory;
+
+  constructor(message: string, status?: number, category?: HelpErrorCategory) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.category = category;
+  }
+}
 
 export function formatVideoDuration(seconds: number): string {
   return `${seconds.toFixed(1)} sec`;
@@ -169,9 +182,16 @@ async function getAccessToken(): Promise<string> {
 
 async function parseResponseError(response: Response): Promise<Error> {
   let detail = `The video analysis API returned HTTP ${response.status}.`;
+  let category: HelpErrorCategory | undefined;
   try {
     const body: unknown = await response.json();
     if (typeof body === "object" && body !== null) {
+      if ("error_category" in body) {
+        const rawCategory = (body as Record<string, unknown>).error_category;
+        if (typeof rawCategory === "string" && rawCategory.trim()) {
+          category = rawCategory.trim() as HelpErrorCategory;
+        }
+      }
       // FastAPI returns validation errors as { detail: Array<{loc, msg, type}> }
       if ("detail" in body) {
         const detailValue = (body as Record<string, unknown>).detail;
@@ -194,7 +214,7 @@ async function parseResponseError(response: Response): Promise<Error> {
   } catch {
     detail = `The video analysis API returned HTTP ${response.status}.`;
   }
-  return new Error(detail);
+  return new ApiRequestError(detail, response.status, category);
 }
 
 async function requestJson<T>(path: string): Promise<T> {
@@ -218,8 +238,10 @@ async function requestJsonPublic<T>(path: string): Promise<T> {
   try {
     response = await fetch(`${apiUrl}${path}`);
   } catch {
-    throw new Error(
+    throw new ApiRequestError(
       `The video analysis backend at ${apiUrl} could not be reached. Check the backend and network connection.`,
+      undefined,
+      "network_error",
     );
   }
   if (!response.ok) throw await parseResponseError(response);
@@ -237,8 +259,10 @@ async function requestJsonPublicPost<T>(path: string, body: unknown): Promise<T>
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error(
+    throw new ApiRequestError(
       `The video analysis backend at ${apiUrl} could not be reached. Check the backend and network connection.`,
+      undefined,
+      "network_error",
     );
   }
   if (!response.ok) throw await parseResponseError(response);

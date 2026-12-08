@@ -212,6 +212,47 @@ class TestPublicHelpAPI:
         assert "key=[REDACTED]" in log_output
         assert "Private user prompt" not in log_output
         assert "..." in log_output
+        assert response.json()["error_category"] == "invalid_request"
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("google.genai.Client")
+    def test_location_failed_precondition_returns_503_with_category_and_no_retry(self, mock_client_class, caplog):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.models.generate_content.side_effect = _FakeApiError(
+            400,
+            "User location is not supported for the API use.",
+            status="FAILED_PRECONDITION",
+        )
+        with caplog.at_level("WARNING", logger=public_help_module.logger.name):
+            response = client.post("/public/help/chat", json={"message": "What is CrowdSentinel?"})
+        assert response.status_code == 503
+        body = response.json()
+        assert body["error_category"] == "location_unsupported"
+        assert body["faq_available"] is True
+        assert "region" in body["detail"].lower()
+        assert mock_client.models.generate_content.call_count == 1
+        log_output = "\n".join(r.getMessage() for r in caplog.records)
+        assert "code=400" in log_output
+        assert "provider_status=FAILED_PRECONDITION" in log_output
+        assert "category=location_unsupported" in log_output
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("google.genai.Client")
+    def test_model_not_found_404_returns_503_model_unavailable_no_retry(self, mock_client_class):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.models.generate_content.side_effect = _FakeApiError(
+            404,
+            "models/gemini-3.5-flash-lite is not found for API version v1beta",
+            status="NOT_FOUND",
+        )
+        response = client.post("/public/help/chat", json={"message": "Hello"})
+        assert response.status_code == 503
+        body = response.json()
+        assert body["error_category"] == "model_unavailable"
+        assert body["faq_available"] is True
+        assert mock_client.models.generate_content.call_count == 1
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("app.api.routes.public_help.GEMINI_API_KEY", None)
@@ -234,7 +275,9 @@ class TestPublicHelpAPI:
             mock_call_gemini.side_effect = _FakeApiError(code, "Invalid API key secret-xyz")
             response = client.post("/public/help/chat", json={"message": "Hello"})
             assert response.status_code == 503
-            detail = response.json()["detail"]
+            body = response.json()
+            assert body["error_category"] == "auth_error"
+            detail = body["detail"]
             assert "secret-xyz" not in detail
             assert "test-key" not in detail
 
@@ -244,7 +287,50 @@ class TestPublicHelpAPI:
         mock_call_gemini.side_effect = _FakeApiError(429, "Quota exceeded")
         response = client.post("/public/help/chat", json={"message": "Hello"})
         assert response.status_code == 429
+        assert response.json()["error_category"] == "rate_limited"
         mock_call_gemini.assert_called_once()
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("app.api.routes.public_help.asyncio.sleep", new_callable=AsyncMock)
+    @patch("google.genai.Client")
+    def test_gemini_429_does_not_retry_sdk_call(self, mock_client_class, mock_sleep):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.models.generate_content.side_effect = _FakeApiError(
+            429, "Resource has been exhausted", status="RESOURCE_EXHAUSTED"
+        )
+        response = client.post("/public/help/chat", json={"message": "Hello"})
+        assert response.status_code == 429
+        assert response.json()["error_category"] == "rate_limited"
+        assert mock_client.models.generate_content.call_count == 1
+        mock_sleep.assert_not_called()
+
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
+    @patch("app.api.routes.public_help.asyncio.sleep", new_callable=AsyncMock)
+    @patch("google.genai.Client")
+    def test_gemini_500_retries_once_and_recovers_or_returns_503(self, mock_client_class, mock_sleep):
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        recovered_response = MagicMock()
+        recovered_response.text = "Recovered on second attempt."
+        mock_client.models.generate_content.side_effect = [
+            _FakeApiError(503, "Service temporarily unavailable", status="UNAVAILABLE"),
+            recovered_response,
+        ]
+        response = client.post("/public/help/chat", json={"message": "Hello"})
+        assert response.status_code == 200
+        assert response.json()["response"] == "Recovered on second attempt."
+        assert mock_client.models.generate_content.call_count == 2
+        mock_sleep.assert_called_once()
+
+        mock_client.models.generate_content.reset_mock()
+        mock_client.models.generate_content.side_effect = _FakeApiError(
+            500, "Internal server error", status="INTERNAL"
+        )
+        fail_response = client.post("/public/help/chat", json={"message": "Hello again"})
+        assert fail_response.status_code == 503
+        assert fail_response.json()["error_category"] == "provider_unavailable"
+        assert mock_client.models.generate_content.call_count == 2
 
     @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
     @patch("app.api.routes.public_help._call_gemini", new_callable=AsyncMock)
@@ -252,6 +338,7 @@ class TestPublicHelpAPI:
         mock_call_gemini.side_effect = _FakeApiError(500, "Internal server error")
         response = client.post("/public/help/chat", json={"message": "Hello"})
         assert response.status_code == 503
+        assert response.json()["error_category"] == "provider_unavailable"
 
     @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
     @patch("app.api.routes.public_help._call_gemini", new_callable=AsyncMock)
@@ -259,6 +346,17 @@ class TestPublicHelpAPI:
         mock_call_gemini.side_effect = asyncio.TimeoutError("Request timeout")
         response = client.post("/public/help/chat", json={"message": "Hello"})
         assert response.status_code == 504
+        assert response.json()["error_category"] == "timeout"
+
+    def test_faq_fallback_endpoint_returns_curated_entries(self):
+        response = client.get("/public/help/faq")
+        assert response.status_code == 200
+        faqs = response.json()["faqs"]
+        assert len(faqs) >= 4
+        assert all("question" in item and "answer" in item for item in faqs)
+        combined = " ".join(f"{item['question']} {item['answer']}" for item in faqs).lower()
+        assert "crowdsentinel" in combined
+        assert "yolo11n" in combined
 
     @patch("app.api.routes.public_help.GEMINI_API_KEY", "test-key")
     @patch("app.api.routes.public_help._call_gemini", new_callable=AsyncMock)

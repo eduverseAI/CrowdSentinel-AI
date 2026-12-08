@@ -192,6 +192,33 @@
   font-size: 12.5px;
 }
 
+.help-centre-faq-fallback {
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(8, 17, 38, 0.68);
+  border: 1px solid rgba(148, 197, 255, 0.18);
+}
+
+.faq-fallback-list {
+  display: grid;
+  gap: 10px;
+}
+
+.faq-fallback-item strong {
+  display: block;
+  color: var(--cs-ink);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.faq-fallback-item p {
+  margin: 0;
+  color: var(--cs-ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 @media (max-width: 720px) {
   .help-centre-container {
     padding: 20px;

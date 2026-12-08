@@ -187,6 +187,19 @@ export interface PublicCrowdStatusResponse {
 }
 
 // Public Help Centre (Phase 4E)
+export type HelpErrorCategory =
+  | "location_unsupported"
+  | "auth_error"
+  | "model_unavailable"
+  | "rate_limited"
+  | "client_rate_limited"
+  | "timeout"
+  | "provider_unavailable"
+  | "invalid_request"
+  | "unconfigured"
+  | "network_error"
+  | "unknown";
+
 export interface HelpChatRequest {
   message: string;
   conversation_history?: { role: string; content: string }[];
