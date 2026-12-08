@@ -46,7 +46,7 @@ export function toEnvironmentalAssessment(
     venue_id: weather.venue_id,
     venue_name: weather.venue_name,
     assessment_time: weather.fetched_at || weather.last_update || new Date().toISOString(),
-    data_source: `${weather.data_source || "Open-Meteo"} + Committee-verified reports`,
+    data_source: `${weather.data_source || "WeatherAPI.com"} + Committee-verified reports`,
     weather_freshness: weather.data_freshness,
     indicators: weather.indicators ?? [],
     verified_observations: weather.verified_observations ?? [],

@@ -91,6 +91,7 @@ class EnvironmentalWeatherResponse(BaseModel):
     coordinates: dict
     current_conditions: Optional[dict]
     forecast_available: bool
+    forecast_days: List[dict] = []
     data_source: str
     last_update: Optional[str]
     observed_at: Optional[str] = None
@@ -270,7 +271,8 @@ async def get_weather_summary(venue_id: str) -> EnvironmentalWeatherResponse:
         },
         "current_conditions": None,
         "forecast_available": weather.forecast is not None,
-        "data_source": weather.observation.source if weather.observation else "Open-Meteo",
+        "forecast_days": weather.forecast.daily if weather.forecast else [],
+        "data_source": weather.observation.source if weather.observation else "WeatherAPI.com",
         "last_update": fetched_at_iso,
         "observed_at": observed_at_iso,
         "fetched_at": fetched_at_iso,
@@ -315,6 +317,12 @@ async def get_weather_summary(venue_id: str) -> EnvironmentalWeatherResponse:
             "wind_speed_kmh": observation.wind_speed_kmh,
             "wind_gusts_kmh": observation.wind_gusts_kmh,
             "wind_direction_degrees": observation.wind_direction_degrees,
+            "wind_direction_compass": observation.wind_direction_compass,
+            "humidity_percent": observation.humidity_percent,
+            "cloud_cover_percent": observation.cloud_cover_percent,
+            "visibility_km": observation.visibility_km,
+            "uv_index": observation.uv_index,
+            "condition_icon_url": observation.condition_icon_url,
             "weather_code": observation.weather_code,
             "weather_description": observation.weather_description,
             "observation_time": observation.observation_time.isoformat(),

@@ -45,12 +45,18 @@ const baseWeather = {
     wind_speed_kmh: 11,
     wind_gusts_kmh: 16,
     wind_direction_degrees: 120,
-    weather_code: 1,
-    weather_description: "Mainly clear",
+    wind_direction_compass: "SE",
+    humidity_percent: 65,
+    cloud_cover_percent: 25,
+    visibility_km: 10,
+    uv_index: 5,
+    condition_icon_url: "https://cdn.weatherapi.com/weather/64x64/day/116.png",
+    weather_code: 1003,
+    weather_description: "Partly cloudy",
     observation_time: "2026-12-07T10:00:00Z",
   },
-  forecast_available: false,
-  data_source: "Open-Meteo",
+  forecast_available: true,
+  data_source: "WeatherAPI.com",
   last_update: "2026-12-07T10:05:00Z",
   observed_at: "2026-12-07T10:00:00Z",
   fetched_at: "2026-12-07T10:05:00Z",
@@ -70,7 +76,7 @@ test("weather helpers distinguish stale cached data and preserve last updated ti
     is_stale: true,
     data_freshness: "stale",
     provider_status: "stale_rate_limited",
-    error: "Open-Meteo rate limit exceeded (HTTP 429)",
+    error: "WeatherAPI rate limit exceeded (HTTP 429)",
   };
   assert.equal(isWeatherStale(staleWeather), true);
   assert.ok(formatWeatherFreshnessDetail(staleWeather).startsWith("Cached (stale)"));
@@ -83,7 +89,7 @@ test("getUnavailableWeatherHelp reports provider 429 error instead of missing co
     current_conditions: null,
     data_freshness: "unavailable",
     provider_status: "rate_limited",
-    error: "Open-Meteo rate limit exceeded (HTTP 429: Minutely API request limit exceeded.)",
+    error: "WeatherAPI rate limit exceeded (HTTP 429: API quota exceeded.)",
   };
   const msg = getUnavailableWeatherHelp(unavailable);
   assert.ok(msg.includes("429"));
@@ -106,6 +112,7 @@ test("toEnvironmentalAssessment maps unified weather response consistently", () 
     ],
   });
   assert.equal(assessment.venue_id, "demo-riverfront-stadium");
+  assert.ok(assessment.data_source.includes("WeatherAPI.com"));
   assert.equal(assessment.indicators.length, 1);
   assert.equal(assessment.weather_freshness, "fresh");
 });

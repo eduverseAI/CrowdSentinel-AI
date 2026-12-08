@@ -208,6 +208,21 @@ export interface HelpFAQResponse {
 }
 
 // Environmental Risk Intelligence (Phase 5B)
+export interface WeatherForecastDay {
+  date: string;
+  max_temp_c: number | null;
+  min_temp_c: number | null;
+  avg_temp_c: number | null;
+  total_precip_mm: number | null;
+  chance_of_rain: number | null;
+  max_wind_kph: number | null;
+  avg_humidity: number | null;
+  uv_index: number | null;
+  condition_text: string | null;
+  condition_code: number | null;
+  condition_icon_url: string | null;
+}
+
 export interface EnvironmentalWeatherResponse {
   venue_id: string;
   venue_name: string;
@@ -220,11 +235,18 @@ export interface EnvironmentalWeatherResponse {
     wind_speed_kmh: number;
     wind_gusts_kmh: number | null;
     wind_direction_degrees: number | null;
+    wind_direction_compass?: string | null;
+    humidity_percent?: number | null;
+    cloud_cover_percent?: number | null;
+    visibility_km?: number | null;
+    uv_index?: number | null;
+    condition_icon_url?: string | null;
     weather_code: number;
     weather_description: string;
     observation_time: string;
   } | null;
   forecast_available: boolean;
+  forecast_days?: WeatherForecastDay[];
   data_source: string;
   last_update: string | null;
   observed_at?: string | null;

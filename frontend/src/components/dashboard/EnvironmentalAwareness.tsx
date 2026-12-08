@@ -95,7 +95,7 @@ function WeatherCard({ weather }: { weather: EnvironmentalWeatherResponse }) {
       <p className="ea-unavailable">
         {getUnavailableWeatherHelp(weather)}
       </p>
-      <p className="ea-indicators-note">Source: {weather.data_source || "Open-Meteo"}</p>
+      <p className="ea-indicators-note">Weather data by {weather.data_source || "WeatherAPI.com"}</p>
     </Card>
   );
 
@@ -106,7 +106,7 @@ function WeatherCard({ weather }: { weather: EnvironmentalWeatherResponse }) {
     <Card className="ea-card ea-weather">
       <SectionHeader
         title="Current Weather"
-        detail={`${formatWeatherFreshnessDetail(weather)} · Weather data by ${weather.data_source || "Open-Meteo"}`}
+        detail={`${formatWeatherFreshnessDetail(weather)} · Weather data by ${weather.data_source || "WeatherAPI.com"}`}
       />
       {stale && (
         <p className="ea-unavailable" role="status">
@@ -142,12 +142,30 @@ function WeatherCard({ weather }: { weather: EnvironmentalWeatherResponse }) {
           </span>
           <div>
             <span>Wind</span>
-            <strong>{c.wind_speed_kmh.toFixed(0)} km/h</strong>
+            <strong>{c.wind_speed_kmh.toFixed(0)} km/h{c.wind_direction_compass ? ` (${c.wind_direction_compass})` : ""}</strong>
             {c.wind_gusts_kmh && c.wind_gusts_kmh > c.wind_speed_kmh && (
               <span>Gusts {c.wind_gusts_kmh.toFixed(0)} km/h</span>
             )}
           </div>
         </div>
+        {(c.humidity_percent != null || c.uv_index != null || c.visibility_km != null) && (
+          <div className="ea-weather-item">
+            <Icon name="cloud" size={28} />
+            <div>
+              <span>Conditions</span>
+              <strong>
+                {c.humidity_percent != null ? `${c.humidity_percent}% humidity` : "Atmosphere"}
+              </strong>
+              <span>
+                {[
+                  c.cloud_cover_percent != null ? `${c.cloud_cover_percent}% cloud` : null,
+                  c.visibility_km != null ? `Vis ${c.visibility_km.toFixed(1)} km` : null,
+                  c.uv_index != null ? `UV ${c.uv_index}` : null,
+                ].filter(Boolean).join(" · ")}
+              </span>
+            </div>
+          </div>
+        )}
         <div className="ea-weather-item">
           <Icon name="clock" size={28} />
           <div>

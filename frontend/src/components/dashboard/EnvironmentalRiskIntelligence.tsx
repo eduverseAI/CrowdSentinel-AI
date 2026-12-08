@@ -232,7 +232,7 @@ function WeatherSummaryCard({ weather }: { weather: EnvironmentalWeatherResponse
       <p className="eri-unavailable">
         {getUnavailableWeatherHelp(weather)}
       </p>
-      <p className="eri-indicators-note">Weather data by {weather.data_source || "Open-Meteo"}</p>
+      <p className="eri-indicators-note">Weather data by {weather.data_source || "WeatherAPI.com"}</p>
     </Card>
   );
 
@@ -279,18 +279,36 @@ function WeatherSummaryCard({ weather }: { weather: EnvironmentalWeatherResponse
           </span>
           <div>
             <span>Wind</span>
-            <strong>{c.wind_speed_kmh.toFixed(0)} km/h</strong>
+            <strong>{c.wind_speed_kmh.toFixed(0)} km/h{c.wind_direction_compass ? ` (${c.wind_direction_compass})` : ""}</strong>
             {c.wind_gusts_kmh && c.wind_gusts_kmh > c.wind_speed_kmh && (
               <span>Gusts {c.wind_gusts_kmh.toFixed(0)} km/h</span>
             )}
           </div>
         </div>
+        {(c.humidity_percent != null || c.uv_index != null || c.visibility_km != null) && (
+          <div className="eri-weather-item">
+            <Icon name="cloud" size={24} />
+            <div>
+              <span>Atmosphere</span>
+              <strong>
+                {c.humidity_percent != null ? `${c.humidity_percent}% humidity` : "Live conditions"}
+              </strong>
+              <span>
+                {[
+                  c.cloud_cover_percent != null ? `${c.cloud_cover_percent}% cloud` : null,
+                  c.visibility_km != null ? `Vis ${c.visibility_km.toFixed(1)} km` : null,
+                  c.uv_index != null ? `UV ${c.uv_index}` : null,
+                ].filter(Boolean).join(" · ")}
+              </span>
+            </div>
+          </div>
+        )}
         <div className="eri-weather-item">
           <Icon name="clock" size={24} />
           <div>
             <span>Last updated</span>
             <strong>{lastUpdated}</strong>
-            <span className="eri-source">Weather data by {weather.data_source || "Open-Meteo"}</span>
+            <span className="eri-source">Weather data by {weather.data_source || "WeatherAPI.com"}</span>
           </div>
         </div>
       </div>

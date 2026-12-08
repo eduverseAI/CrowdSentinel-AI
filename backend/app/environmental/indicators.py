@@ -223,13 +223,21 @@ def assess_severe_weather(observation: WeatherObservation) -> list[Environmental
     indicators = []
     code = observation.weather_code
 
-    # Thunderstorm codes: 95, 96, 99
-    if code in (95, 96, 99):
-        severity_map = {95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Severe thunderstorm with hail"}
+    # WeatherAPI.com thunder/storm condition codes (and fallback description match)
+    thunder_codes = {
+        1087: "Thundery outbreaks possible",
+        1273: "Patchy light rain with thunder",
+        1276: "Moderate or heavy rain with thunder",
+        1279: "Patchy light snow with thunder",
+        1282: "Moderate or heavy snow with thunder",
+    }
+    desc_lower = (observation.weather_description or "").lower()
+    if code in thunder_codes or "thunder" in desc_lower:
+        title = thunder_codes.get(code, observation.weather_description or "Severe weather")
         indicators.append(EnvironmentalIndicator(
             concern_type="severe_weather",
-            title=severity_map.get(code, "Severe weather"),
-            description=f"Weather code {code}: {observation.weather_description}. "
+            title=title,
+            description=f"Weather condition ({code}): {observation.weather_description}. "
                         "Lightning and severe conditions present.",
             precaution="Follow official weather warnings. Move attendees from exposed areas. "
                        "Ensure event authorities are aware. Do not shelter under isolated trees or metal structures.",
@@ -349,6 +357,6 @@ def build_environmental_assessment(
         indicators=indicators,
         verified_observations=verified_reports,
         assessment_time=datetime.now(timezone.utc).isoformat(),
-        data_source="Open-Meteo (weather) + Committee-verified reports (manual)",
+        data_source="WeatherAPI.com (weather) + Committee-verified reports (manual)",
         weather_freshness=weather_freshness,
     )
