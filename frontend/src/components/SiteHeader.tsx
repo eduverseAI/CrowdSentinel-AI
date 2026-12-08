@@ -23,7 +23,6 @@ export default function SiteHeader({
       <BrandMark href="/" />
       <nav className="header-nav" aria-label="Main navigation">
         <a href="/#simulation">Simulation</a>
-        <a href="/#help-centre">Help Centre</a>
         <a
           href="/report-issue"
           className={isReportIssue ? "nav-link-active" : undefined}

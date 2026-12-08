@@ -186,40 +186,6 @@ export interface PublicCrowdStatusResponse {
   disclaimer: string;
 }
 
-// Public Help Centre (Phase 4E)
-export type HelpErrorCategory =
-  | "location_unsupported"
-  | "auth_error"
-  | "model_unavailable"
-  | "rate_limited"
-  | "client_rate_limited"
-  | "timeout"
-  | "provider_unavailable"
-  | "invalid_request"
-  | "unconfigured"
-  | "network_error"
-  | "unknown";
-
-export interface HelpChatRequest {
-  message: string;
-  conversation_history?: { role: string; content: string }[];
-}
-
-export interface HelpChatResponse {
-  response: string;
-  source: "gemini" | "faq_fallback";
-  faq_matched?: boolean;
-}
-
-export interface HelpFAQEntry {
-  question: string;
-  answer: string;
-}
-
-export interface HelpFAQResponse {
-  faqs: HelpFAQEntry[];
-}
-
 // Environmental Risk Intelligence (Phase 5B)
 export interface WeatherForecastDay {
   date: string;

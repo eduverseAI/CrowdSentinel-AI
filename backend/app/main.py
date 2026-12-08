@@ -17,8 +17,8 @@ from app.api.routes import (
     health,
     public_crowd_status,
     public_feedback,
-    public_help,
     staff_invitations,
+    urgent_alerts,
     video_analysis,
     volunteer_sync,
 )
@@ -115,9 +115,9 @@ app.include_router(health.router)
 app.include_router(staff_invitations.router)
 app.include_router(video_analysis.router)
 app.include_router(volunteer_sync.router)
+app.include_router(urgent_alerts.router)
 app.include_router(communication.router)
 app.include_router(public_crowd_status.router)
-app.include_router(public_help.router)
 app.include_router(environmental.router)
 app.include_router(public_feedback.router)
 

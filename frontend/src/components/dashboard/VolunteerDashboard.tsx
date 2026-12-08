@@ -24,6 +24,13 @@ import {
 import EnvironmentalAwareness from "./EnvironmentalAwareness";
 import DashboardLayout, { volunteerNav } from "./DashboardLayout";
 import { Card, Icon, SectionHeader, SeverityBadge, StatusPill, WorkspaceNavCard } from "./DashboardPrimitives";
+import {
+  shouldClearUrgentSuccess,
+  VolunteerUrgentButton,
+  VolunteerUrgentFeedback,
+} from "./VolunteerUrgentAlertBar";
+
+export { shouldClearUrgentSuccess };
 
 interface VolunteerDashboardProps {
   person: Personnel;
@@ -398,11 +405,21 @@ export default function VolunteerDashboard({
 
           <div className="volunteer-action-row" id="assistance">
             <Card className="volunteer-duty-card">
-              <div className="duty-card-heading"><div><span className="card-kicker">DUTY STATUS</span><h2>Set your availability</h2></div><StatusPill>{dutyStatus ?? "Not synchronized"}</StatusPill></div>
+              <div className="duty-card-heading">
+                <div>
+                  <span className="card-kicker">DUTY STATUS</span>
+                  <h2>Set your availability</h2>
+                </div>
+                <div className="duty-status-controls">
+                  <StatusPill>{dutyStatus ?? "Not synchronized"}</StatusPill>
+                  <VolunteerUrgentButton />
+                </div>
+              </div>
               <div className="duty-toggle" role="group" aria-label="Duty status">
                 {(["On Duty", "On Break", "Off Duty"] as const).map((status) => <button type="button" key={status} className={dutyStatus === status ? "selected" : ""} aria-pressed={dutyStatus === status} disabled={submitting || syncLoading} onClick={() => void changeDuty(status)}>{status}</button>)}
               </div>
               <p className="last-updated">{dutyChangedAt ? `Last synchronized at ${new Date(dutyChangedAt).toLocaleString()}` : "No duty status has been synchronized for this account."}</p>
+              <VolunteerUrgentFeedback />
             </Card>
             <Card className="quick-action-card">
               <span className="card-kicker">QUICK ACTIONS</span><h2>Need assistance?</h2><p>Requests are saved for venue staff; confirm only for real operational needs.</p>

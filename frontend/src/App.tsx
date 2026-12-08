@@ -6,7 +6,6 @@ import FeatureCard from "./components/FeatureCard";
 import InvitationAcceptance from "./components/InvitationAcceptance";
 import PublicCrowdStatus from "./components/PublicCrowdStatus";
 import PublicFeedback from "./components/PublicFeedback";
-import HelpCentre from "./components/HelpCentre";
 import SiteHeader from "./components/SiteHeader";
 import PublicSafetyGuide from "./components/PublicSafetyGuide";
 import PublicEnvironmentalSafety from "./components/PublicEnvironmentalSafety";
@@ -442,12 +441,12 @@ export default function App() {
                 </h1>
                 <p className="hero-description">
                   A responsible crowd-safety intelligence platform bringing
-                  together public assistance, issue reporting, video insights
+                  together safety guidance, issue reporting, video insights
                   and human judgement.
                 </p>
                 <div className="hero-actions">
-                  <a className="cs-btn-primary" href="#help-centre">
-                    Open Help Centre <span aria-hidden="true">↗</span>
+                  <a className="cs-btn-primary" href="/safety-guide">
+                    Read Safety Guide <span aria-hidden="true">↗</span>
                   </a>
                   {!role && (
                     <button
@@ -490,10 +489,7 @@ export default function App() {
             {/* Interactive Educational Simulation */}
             <CrowdSimulation venueId={demoVenue.id} />
 
-            {/* Primary Public Actions */}
-            <HelpCentre />
-
-            {/* Secondary Public Information */}
+            {/* Public Crowd Information */}
             <div id="crowd-status">
               <PublicCrowdStatus venueId={demoVenue.id} />
             </div>

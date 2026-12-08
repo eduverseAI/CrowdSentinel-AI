@@ -1,9 +1,34 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AppRole } from "../../lib/auth";
 import { communicationApi } from "../../lib/volunteerSync";
 import type { DashboardAlert, Personnel } from "../../types/dashboard";
 import BrandMark from "../BrandMark";
 import { Icon, type IconName } from "./DashboardPrimitives";
+import UrgentVolunteerAlertsPanel from "./UrgentVolunteerAlertsPanel";
+import {
+  isVolunteerOverviewPage,
+  VolunteerUrgentAlertProvider,
+  VolunteerUrgentSubpageBar,
+} from "./VolunteerUrgentAlertBar";
+
+const COMMITTEE_SECTION_HASHES = new Set([
+  "#video-analysis",
+  "#venue-map",
+  "#crowd-status",
+  "#feedback",
+  "#environmental",
+  "#alerts",
+  "#incidents",
+  "#analytics",
+]);
+
+export function isCommitteeOverviewPage(activeHref: string, hash = ""): boolean {
+  const normalizedHref = activeHref.replace(/\/+$/, "") || "/";
+  return (
+    normalizedHref === "/dashboard/committee" &&
+    !COMMITTEE_SECTION_HASHES.has(hash)
+  );
+}
 
 export interface DashboardNavItem {
   label: string;
@@ -68,11 +93,24 @@ export default function DashboardLayout({
   const [unreadCommunication, setUnreadCommunication] = useState(unreadMessages ?? 0);
   const [communicationError, setCommunicationError] = useState("");
   const [currentHash, setCurrentHash] = useState(window.location.hash);
+  const [urgentToast, setUrgentToast] = useState("");
+  const urgentToastTimerRef = useRef<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const unread = alerts.filter((alert) => alert.status === "New").length;
   const initials = person.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   const hashHref = currentHash ? `${activeHref}${currentHash}` : "";
   const hashTargetsNavItem = nav.some((item) => item.href === hashHref);
+  const showVolunteerSubpageUrgentBar =
+    role === "volunteer" && !isVolunteerOverviewPage(activeHref, currentHash);
+  const isCommitteeOverview = isCommitteeOverviewPage(activeHref, currentHash);
+
+  const showUrgentToast = useCallback((message: string) => {
+    setUrgentToast(message);
+    if (urgentToastTimerRef.current !== null) {
+      window.clearTimeout(urgentToastTimerRef.current);
+    }
+    urgentToastTimerRef.current = window.setTimeout(() => setUrgentToast(""), 3200);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -123,10 +161,13 @@ export default function DashboardLayout({
     return () => {
       window.removeEventListener("hashchange", updateHash);
       window.removeEventListener("keydown", closePopovers);
+      if (urgentToastTimerRef.current !== null) {
+        window.clearTimeout(urgentToastTimerRef.current);
+      }
     };
   }, []);
 
-  return (
+  const shell = (
     <div className="dashboard-shell">
       {drawerOpen && <button className="sidebar-overlay" aria-label="Close navigation" onClick={() => setDrawerOpen(false)} />}
       <aside className={`dashboard-sidebar ${drawerOpen ? "drawer-open" : ""}`}>
@@ -211,9 +252,28 @@ export default function DashboardLayout({
         <div className="dashboard-content">
           <div className="demo-banner"><span className="demo-dot" /> DEMO DATA <span>Illustrative values only — not live venue information.</span></div>
           {communicationError && <p className="sync-error" role="status">Communication service unavailable: {communicationError}</p>}
+          {role === "committee" && (
+            <UrgentVolunteerAlertsPanel
+              compact={!isCommitteeOverview}
+              onToast={showUrgentToast}
+            />
+          )}
+          {showVolunteerSubpageUrgentBar && <VolunteerUrgentSubpageBar />}
           {children}
         </div>
       </div>
+      {urgentToast && (
+        <div className="dashboard-toast" role="status">
+          {urgentToast}
+        </div>
+      )}
     </div>
   );
+
+  if (role === "volunteer") {
+    return (
+      <VolunteerUrgentAlertProvider>{shell}</VolunteerUrgentAlertProvider>
+    );
+  }
+  return shell;
 }

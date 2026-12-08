@@ -169,7 +169,7 @@ async function getAccessToken(): Promise<string> {
   return data.session.access_token;
 }
 
-async function apiRequest<T>(
+export async function apiRequest<T>(
   path: string,
   options: { method?: string; body?: unknown } = {},
 ): Promise<T> {
