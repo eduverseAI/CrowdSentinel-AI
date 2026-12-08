@@ -43,6 +43,39 @@ class TestPublicHelpAPI:
         assert "gemini_configured" in data
         assert "gemini_model_configured" in data
         assert "gemini_api_key" not in data
+        diag = data["model_diagnostics"]
+        assert set(diag.keys()) == {"length", "ends_with_hyphen", "has_outer_whitespace"}
+        assert isinstance(diag["length"], int)
+        assert isinstance(diag["ends_with_hyphen"], bool)
+        assert isinstance(diag["has_outer_whitespace"], bool)
+
+    @patch.dict(os.environ, {"GEMINI_MODEL": " gemini-3.5-flash-lite- ", "GEMINI_API_KEY": "AIzaSecret123"}, clear=True)
+    @patch("app.api.routes.public_help.GEMINI_MODEL", "gemini-3.5-flash-lite-")
+    @patch("app.api.routes.public_help.GEMINI_API_KEY", "AIzaSecret123")
+    def test_health_check_model_diagnostics_metadata_only(self):
+        response = client.get("/public/help/health")
+        assert response.status_code == 200
+        body_text = response.text
+        assert "AIzaSecret123" not in body_text
+        assert "GEMINI_API_KEY" not in body_text
+        data = response.json()
+        assert data["model_diagnostics"] == {
+            "length": 24,
+            "ends_with_hyphen": True,
+            "has_outer_whitespace": True,
+        }
+
+    @patch.dict(os.environ, {"GEMINI_MODEL": "gemini-3.5-flash-lite"}, clear=True)
+    @patch("app.api.routes.public_help.GEMINI_MODEL", "gemini-3.5-flash-lite")
+    def test_health_check_model_diagnostics_clean_value(self):
+        response = client.get("/public/help/health")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["model_diagnostics"] == {
+            "length": 21,
+            "ends_with_hyphen": False,
+            "has_outer_whitespace": False,
+        }
 
     def test_chat_empty_message(self):
         response = client.post("/public/help/chat", json={"message": ""})

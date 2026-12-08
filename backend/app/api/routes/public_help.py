@@ -455,9 +455,16 @@ async def health_check() -> dict:
     """Health check for the help centre (never exposes API keys)."""
     configured = bool(_effective_api_key())
     model_name = _effective_model()
+    raw_env_model = os.getenv("GEMINI_MODEL")
+    diag_source = raw_env_model if raw_env_model is not None else model_name
     return {
         "status": "ok",
         "gemini_configured": configured,
         "gemini_model": model_name if configured else None,
         "gemini_model_configured": model_name,
+        "model_diagnostics": {
+            "length": len(diag_source),
+            "ends_with_hyphen": diag_source.strip().endswith("-"),
+            "has_outer_whitespace": diag_source != diag_source.strip(),
+        },
     }
